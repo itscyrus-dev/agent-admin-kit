@@ -1,27 +1,28 @@
 import { IconChartBar, IconSettings } from '@tabler/icons-react';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { DEMO_MODE } from '@/auth/demoMode';
 import { EnterReveal } from '@/components/common/MotionPrimitives';
 import { PasswordInput } from '@/components/common/PasswordInput';
 import { useToast } from '@/components/common/toastContext';
+import { SliderVerify } from '@/components/kit';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Field, FieldError, FieldGroup } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
-import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { ThemePreference } from '@/hooks/useThemeMode';
 import { useI18n } from '@/i18n';
 import { HttpApiError } from '@/lib/http';
-import { cn } from '@/lib/utils';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { LoginShowcase } from './LoginShowcase';
 import { ThemeSwitcher } from './ThemeSwitcher';
@@ -75,14 +76,25 @@ export function LoginPage({
 }: LoginPageProps) {
   const { t } = useI18n();
   const { showToast } = useToast();
+  const usernameRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const sliderThumbRef = useRef<HTMLButtonElement>(null);
+
   const [username, setUsername] = useState(
     defaultAccount || (DEMO_MODE ? 'super' : ''),
   );
   const [password, setPassword] = useState(DEMO_MODE ? '123456' : '');
   const [remember, setRemember] = useState(true);
+  const [isSliderVerified, setIsSliderVerified] = useState(false);
   const [hasUsernameError, setHasUsernameError] = useState(false);
   const [hasPasswordError, setHasPasswordError] = useState(false);
+  const [hasSliderError, setHasSliderError] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const matchedPresetId =
+    DEMO_ACCOUNT_PRESETS.find(
+      (preset) => preset.username === username.trim() && preset.password === password,
+    )?.id ?? '';
 
   const applyPreset = (preset: DemoAccountPreset) => {
     setUsername(preset.username);
@@ -100,10 +112,24 @@ export function LoginPage({
 
     const missingUsername = !trimmedUsername;
     const missingPassword = !trimmedPassword;
+    const missingSlider = !isSliderVerified;
+
     setHasUsernameError(missingUsername);
     setHasPasswordError(missingPassword);
+    setHasSliderError(missingSlider);
 
-    if (missingUsername || missingPassword) return;
+    if (missingUsername) {
+      usernameRef.current?.focus();
+      return;
+    }
+    if (missingPassword) {
+      passwordRef.current?.focus();
+      return;
+    }
+    if (missingSlider) {
+      sliderThumbRef.current?.focus();
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -113,6 +139,7 @@ export function LoginPage({
         remember,
       });
     } catch (err: unknown) {
+      setIsSliderVerified(false);
       let message = t('login.invalidCredentials');
       if (err instanceof HttpApiError) {
         if (err.status === 401) {
@@ -141,20 +168,20 @@ export function LoginPage({
       role="dialog"
       aria-modal="true"
       aria-label={t('login.dialogLabel')}
-      className="fixed inset-0 z-50 flex min-h-dvh w-full overflow-y-auto bg-background text-foreground"
+      className="fixed inset-0 z-50 flex min-h-dvh w-full overflow-y-auto bg-card text-foreground"
     >
-      <div className="fixed top-4 right-4 z-10 flex items-center gap-2">
+      <div className="fixed top-4 right-4 z-20 flex items-center gap-0.5 rounded-full border border-border/70 bg-muted/75 px-1.5 py-1 backdrop-blur-xs">
         {onOpenPreferences ? (
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
                 type="button"
-                variant="secondary"
-                size="icon"
+                variant="ghost"
+                size="icon-sm"
                 data-slot="login-preferences-trigger"
                 aria-label={t('topbar.preferences')}
                 onClick={onOpenPreferences}
-                className="touch-target size-9 rounded-full border-0 bg-[var(--control-bg)] text-foreground/85 shadow-none hover:bg-[var(--control-bg-hover)] hover:text-foreground"
+                className="touch-target size-8 rounded-full border-0 text-foreground/85 hover:bg-foreground/6 hover:text-foreground"
               >
                 <IconSettings aria-hidden="true" />
               </Button>
@@ -167,23 +194,23 @@ export function LoginPage({
 
         {onCycleTheme ? (
           <ThemeSwitcher
-            variant="floating"
+            variant="topbar"
             themePreference={themePreference}
             onCycleTheme={onCycleTheme}
           />
         ) : null}
 
-        <LanguageSwitcher variant="floating" />
+        <LanguageSwitcher variant="topbar" />
       </div>
 
       <LoginShowcase />
 
-      <div className="flex flex-1 flex-col items-center justify-center px-5 py-10 sm:px-8">
-        <EnterReveal y={12} className="flex w-full max-w-[400px] flex-col gap-6">
+      <div className="flex flex-1 flex-col items-center justify-center bg-card px-6 py-12 sm:px-10 lg:border-l lg:border-border/60">
+        <EnterReveal y={10} className="flex w-full max-w-[380px] flex-col gap-7">
           <div className="flex items-center justify-center gap-2.5 lg:hidden">
             <span
               aria-hidden="true"
-              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"
+              className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs"
             >
               <IconChartBar className="size-4" />
             </span>
@@ -192,185 +219,174 @@ export function LoginPage({
             </span>
           </div>
 
-          <Card className="glass-panel rounded-2xl ring-0">
-            <CardHeader className="gap-1.5 pb-0">
-              <CardTitle className="text-2xl font-bold tracking-tight">
-                {t('login.welcomeTitle')}
-              </CardTitle>
-              <CardDescription className="text-xs leading-relaxed">
-                {t('login.welcomeDesc')}
-              </CardDescription>
-            </CardHeader>
+          <div className="space-y-2">
+            <h1 className="m-0 text-3xl font-bold tracking-tight text-foreground">
+              {t('login.welcomeTitle')}
+            </h1>
+            <p className="m-0 text-sm text-muted-foreground">
+              {t('login.welcomeDesc')}
+            </p>
+          </div>
 
-            <CardContent className="pt-2">
-              <form
-                onSubmit={(event) => {
-                  void handleSubmit(event);
+          <form
+            onSubmit={(event) => {
+              void handleSubmit(event);
+            }}
+            noValidate
+            className="flex flex-col gap-4"
+          >
+            {DEMO_MODE ? (
+              <Select
+                value={matchedPresetId}
+                disabled={isSubmitting}
+                onValueChange={(value) => {
+                  const preset = DEMO_ACCOUNT_PRESETS.find((item) => item.id === value);
+                  if (preset) applyPreset(preset);
                 }}
-                noValidate
-                className="flex flex-col gap-5"
               >
-                {DEMO_MODE ? (
-                  <div className="flex flex-col gap-2">
-                    <span className="text-[11px] font-medium text-muted-foreground">
-                      {t('login.quickAccounts')}
-                    </span>
-                    <div
-                      role="group"
-                      aria-label={t('login.quickAccounts')}
-                      className="grid grid-cols-3 gap-1.5"
-                    >
-                      {DEMO_ACCOUNT_PRESETS.map((preset) => {
-                        const isSelected =
-                          username.trim() === preset.username &&
-                          password === preset.password;
-
-                        return (
-                          <button
-                            key={preset.id}
-                            type="button"
-                            disabled={isSubmitting}
-                            aria-pressed={isSelected}
-                            onClick={() => applyPreset(preset)}
-                            className={cn(
-                              'touch-target flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border border-transparent px-2 py-2 text-center transition-colors duration-150 focus-visible:border-foreground focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50',
-                              isSelected
-                                ? 'bg-primary text-primary-foreground'
-                                : 'bg-[var(--control-bg)] text-foreground/85 hover:bg-[var(--control-bg-hover)] hover:text-foreground',
-                            )}
-                          >
-                            <span className="w-full truncate text-xs font-medium">
-                              {t(preset.labelKey)}
-                            </span>
-                            <span
-                              className={cn(
-                                'font-mono text-[10px]',
-                                isSelected
-                                  ? 'text-primary-foreground/75'
-                                  : 'text-muted-foreground',
-                              )}
-                            >
-                              {preset.username}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ) : null}
-
-                <FieldGroup className="gap-4">
-                  <Field data-invalid={hasUsernameError}>
-                    <FieldLabel htmlFor="login-account">
-                      {t('login.accountLabel')}
-                    </FieldLabel>
-                    <Input
-                      id="login-account"
-                      name="username"
-                      type="text"
-                      value={username}
-                      disabled={isSubmitting}
-                      onChange={(e) => {
-                        setUsername(e.target.value);
-                        if (hasUsernameError) setHasUsernameError(false);
-                      }}
-                      placeholder={t('login.accountLabel')}
-                      aria-invalid={hasUsernameError}
-                      aria-describedby={
-                        hasUsernameError ? 'login-account-error' : undefined
-                      }
-                      autoComplete="username"
-                      autoCorrect="off"
-                      autoCapitalize="none"
-                      spellCheck={false}
-                      enterKeyHint="next"
-                      required
-                      autoFocus
-                      className="h-10 rounded-xl px-3 text-sm"
-                    />
-                    {hasUsernameError ? (
-                      <FieldError id="login-account-error">
-                        {t('login.accountRequired')}
-                      </FieldError>
-                    ) : null}
-                  </Field>
-
-                  <Field data-invalid={hasPasswordError}>
-                    <FieldLabel htmlFor="login-password">
-                      {t('login.passwordLabel')}
-                    </FieldLabel>
-                    <PasswordInput
-                      id="login-password"
-                      name="password"
-                      value={password}
-                      disabled={isSubmitting}
-                      onChange={(e) => {
-                        setPassword(e.target.value);
-                        if (hasPasswordError) setHasPasswordError(false);
-                      }}
-                      placeholder={t('login.passwordPlaceholder')}
-                      aria-invalid={hasPasswordError}
-                      aria-describedby={
-                        hasPasswordError ? 'login-password-error' : undefined
-                      }
-                      autoComplete="current-password"
-                      enterKeyHint="done"
-                      required
-                    />
-                    {hasPasswordError ? (
-                      <FieldError id="login-password-error">
-                        {t('login.passwordRequired')}
-                      </FieldError>
-                    ) : null}
-                  </Field>
-                </FieldGroup>
-
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Switch
-                      id="login-remember"
-                      size="sm"
-                      checked={remember}
-                      disabled={isSubmitting}
-                      onCheckedChange={setRemember}
-                    />
-                    <Label
-                      htmlFor="login-remember"
-                      className="cursor-pointer text-xs font-medium text-muted-foreground"
-                    >
-                      {t('login.remember')}
-                    </Label>
-                  </div>
-                  {DEMO_MODE ? (
-                    <span className="text-xs text-muted-foreground">
-                      {t('login.demoHint')}
-                    </span>
-                  ) : null}
-                </div>
-
-                <Button
-                  type="submit"
-                  variant="default"
-                  disabled={isSubmitting}
-                  aria-busy={isSubmitting}
-                  className="touch-target h-10 w-full rounded-xl text-sm font-medium"
+                <SelectTrigger
+                  data-slot="login-demo-select"
+                  aria-label={t('login.quickAccounts')}
+                  className="h-10 w-full rounded-lg border-border bg-card px-3 text-sm"
                 >
-                  {isSubmitting ? (
-                    <>
-                      <Spinner aria-hidden="true" className="size-4" />
-                      <span>{t('login.signingIn')}</span>
-                    </>
-                  ) : (
-                    t('login.submitButton')
-                  )}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
+                  <SelectValue placeholder={t('login.quickAccounts')} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {DEMO_ACCOUNT_PRESETS.map((preset) => (
+                      <SelectItem key={preset.id} value={preset.id}>
+                        {t(preset.labelKey)}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            ) : null}
 
-          <p className="m-0 text-center text-xs leading-relaxed text-muted-foreground">
-            {t('login.footerNote')}
-          </p>
+            <FieldGroup className="gap-4">
+              <Field data-invalid={hasUsernameError}>
+                <Label htmlFor="login-account" className="visually-hidden">
+                  {t('login.accountLabel')}
+                </Label>
+                <Input
+                  ref={usernameRef}
+                  id="login-account"
+                  name="username"
+                  type="text"
+                  value={username}
+                  disabled={isSubmitting}
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                    if (hasUsernameError) setHasUsernameError(false);
+                  }}
+                  placeholder={t('login.accountLabel')}
+                  aria-invalid={hasUsernameError}
+                  aria-describedby={
+                    hasUsernameError ? 'login-account-error' : undefined
+                  }
+                  autoComplete="username"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  enterKeyHint="next"
+                  required
+                  autoFocus
+                  className="h-10 rounded-lg border-border bg-card px-3 text-sm"
+                />
+                {hasUsernameError ? (
+                  <FieldError id="login-account-error">
+                    {t('login.accountRequired')}
+                  </FieldError>
+                ) : null}
+              </Field>
+
+              <Field data-invalid={hasPasswordError}>
+                <Label htmlFor="login-password" className="visually-hidden">
+                  {t('login.passwordLabel')}
+                </Label>
+                <PasswordInput
+                  ref={passwordRef}
+                  id="login-password"
+                  name="password"
+                  value={password}
+                  disabled={isSubmitting}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (hasPasswordError) setHasPasswordError(false);
+                  }}
+                  placeholder={t('login.passwordPlaceholder')}
+                  aria-invalid={hasPasswordError}
+                  aria-describedby={
+                    hasPasswordError ? 'login-password-error' : undefined
+                  }
+                  autoComplete="current-password"
+                  enterKeyHint="done"
+                  required
+                  groupClassName="h-10 rounded-lg border-border bg-card"
+                />
+                {hasPasswordError ? (
+                  <FieldError id="login-password-error">
+                    {t('login.passwordRequired')}
+                  </FieldError>
+                ) : null}
+              </Field>
+
+              <Field data-invalid={hasSliderError}>
+                <SliderVerify
+                  thumbRef={sliderThumbRef}
+                  id="login-slider-verify"
+                  verified={isSliderVerified}
+                  invalid={hasSliderError}
+                  disabled={isSubmitting}
+                  promptText={t('login.sliderPrompt')}
+                  successText={t('login.sliderSuccess')}
+                  ariaLabel={t('login.sliderAriaLabel')}
+                  ariaDescribedBy={hasSliderError ? 'login-slider-error' : undefined}
+                  onVerifiedChange={(next) => {
+                    setIsSliderVerified(next);
+                    if (next && hasSliderError) setHasSliderError(false);
+                  }}
+                />
+                {hasSliderError ? (
+                  <FieldError id="login-slider-error">
+                    {t('login.sliderRequired')}
+                  </FieldError>
+                ) : null}
+              </Field>
+            </FieldGroup>
+
+            <div className="flex items-center gap-2 pt-0.5">
+              <Checkbox
+                id="login-remember"
+                checked={remember}
+                disabled={isSubmitting}
+                onCheckedChange={(checked) => setRemember(checked === true)}
+              />
+              <Label
+                htmlFor="login-remember"
+                className="cursor-pointer text-sm font-normal text-muted-foreground"
+              >
+                {t('login.remember')}
+              </Label>
+            </div>
+
+            <Button
+              type="submit"
+              variant="default"
+              disabled={isSubmitting}
+              aria-busy={isSubmitting}
+              className="touch-target mt-1 h-10 w-full rounded-lg text-sm font-medium"
+            >
+              {isSubmitting ? (
+                <>
+                  <Spinner aria-hidden="true" className="size-4" />
+                  <span>{t('login.signingIn')}</span>
+                </>
+              ) : (
+                t('login.submitButton')
+              )}
+            </Button>
+          </form>
         </EnterReveal>
       </div>
     </div>

@@ -98,6 +98,7 @@ export {
   type SchemaFormOption,
   type SchemaFormProps,
 } from './SchemaForm';
+export { SliderVerify, type SliderVerifyProps } from './SliderVerify';
 export { StatCard, type StatCardProps, type StatCardTrend } from './StatCard';
 export {
   StatusBadge,
