@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2318181b'/%3E%3Cpath d='M6 16v-4h3v4H6zm4.5 0V8h3v8h-3zm4.5 0v-6h3v6h-3z' fill='%23ffffff'/%3E%3C/svg%3E"
+    />
+    <script>
+      try {
+        const stored = localStorage.getItem('react-admin-theme');
+        const storedPalette = localStorage.getItem('react-admin-palette');
+        const storedLocale = localStorage.getItem('react-admin-locale');
+        if (storedLocale === 'en' || storedLocale === 'zh-CN') {
+          document.documentElement.lang = storedLocale;
+        }
+        const meta = document.querySelector('meta[name="color-scheme"]');
+        const isExplicit = stored === 'dark' || stored === 'light';
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const resolved = isExplicit ? stored : prefersDark ? 'dark' : 'light';
+        if (meta) {
+          meta.setAttribute('content', isExplicit ? stored : 'light dark');
+        }
+        document.documentElement.classList.toggle('dark', resolved === 'dark');
+        if (storedPalette && storedPalette !== 'default') {
+          document.documentElement.setAttribute('data-theme-palette', storedPalette);
+        }
+      } catch {}
+    </script>
+    <title>Agent Admin Kit</title>
+    <meta
+      name="description"
+      content="AI-Agent-ready full-stack admin dashboard template built with React 19, HonoJS, Casbin RBAC, and shared Zod contracts."
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

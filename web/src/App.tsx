@@ -1,0 +1,236 @@
+import { Suspense, lazy } from 'react';
+import { ForbiddenState, useAccess, useAuth } from '@/auth';
+import { EnterReveal, PageReveal } from '@/components/common/MotionPrimitives';
+import {
+  BlockingError,
+  EmptySliceBanner,
+  PageSkeleton,
+  RefreshWarning,
+} from '@/components/common/PageFeedback';
+import { FilterNotices } from '@/components/filters/FilterNotices';
+import { FilterToolbar } from '@/components/filters/FilterToolbar';
+import { AdminShell } from '@/components/shell/AdminShell';
+import { useDashboardData } from '@/hooks/useDashboardData';
+import { useI18n } from '@/i18n';
+import { DEFAULT_VIEW, getRequiredPermission } from '@/lib/navigation';
+import { OverviewPage } from '@/pages/OverviewPage';
+import type { DashboardView } from '@/types/dashboard';
+
+const FIXED_VIEWPORT_VIEWS = new Set<DashboardView>([
+  'system-users',
+  'system-roles',
+  'system-menus',
+  'system-departments',
+  'system-dicts',
+]);
+
+const LazyAnalyticsPage = lazy(() =>
+  import('@/pages/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })),
+);
+const LazySystemUsersPage = lazy(() =>
+  import('@/pages/system/SystemUsersPage').then((m) => ({
+    default: m.SystemUsersPage,
+  })),
+);
+const LazySystemRolesPage = lazy(() =>
+  import('@/pages/system/SystemRolesPage').then((m) => ({
+    default: m.SystemRolesPage,
+  })),
+);
+const LazySystemMenusPage = lazy(() =>
+  import('@/pages/system/SystemMenusPage').then((m) => ({
+    default: m.SystemMenusPage,
+  })),
+);
+const LazySystemDepartmentsPage = lazy(() =>
+  import('@/pages/system/SystemDepartmentsPage').then((m) => ({
+    default: m.SystemDepartmentsPage,
+  })),
+);
+const LazySystemDictsPage = lazy(() =>
+  import('@/pages/system/SystemDictsPage').then((m) => ({
+    default: m.SystemDictsPage,
+  })),
+);
+const LazyComponentsKitPage = lazy(() =>
+  import('@/pages/demos/ComponentsKitPage').then((m) => ({
+    default: m.ComponentsKitPage,
+  })),
+);
+const LazyAccessControlDemoPage = lazy(() =>
+  import('@/pages/demos/AccessControlDemoPage').then((m) => ({
+    default: m.AccessControlDemoPage,
+  })),
+);
+
+export function App() {
+  const { t } = useI18n();
+  const { isAuthenticated, isBootstrapping } = useAuth();
+  const { hasPermission } = useAccess();
+  const {
+    view,
+    workspaces,
+    workspacesError,
+    activeWorkspace,
+    filters,
+    data,
+    isInitialLoading,
+    isRefreshing,
+    error,
+    refreshWarning,
+    filterNotice,
+    liveAnnouncement,
+    setView,
+    setFilters,
+    resetFilters,
+    refreshNow,
+    dismissFilterNotice,
+  } = useDashboardData();
+
+  const envLabel = t(`filters.env.${filters.environment}.label`);
+  const regionLabel = t(`filters.region.${filters.region}.label`);
+  const daysLabel = t('filters.days.label', { days: filters.days });
+  const contextSummary = `${activeWorkspace.name} · ${envLabel} · ${regionLabel} · ${daysLabel}`;
+
+  const isDashboardView = view === 'overview' || view === 'analytics';
+  const requiredPermission = getRequiredPermission(view);
+  const isForbidden = isAuthenticated && !hasPermission(requiredPermission);
+  const isFixedViewport =
+    !isBootstrapping && !isForbidden && FIXED_VIEWPORT_VIEWS.has(view);
+
+  const isEmptySlice =
+    data !== null &&
+    data.overview.activeUsers === 0 &&
+    data.timeSeries.length === 0 &&
+    data.users.length === 0;
+
+  const renderContent = () => {
+    if (isBootstrapping) {
+      return (
+        <EnterReveal y={8}>
+          <PageSkeleton />
+        </EnterReveal>
+      );
+    }
+
+    if (isForbidden) {
+      return (
+        <PageReveal viewKey={`forbidden-${view}`}>
+          <ForbiddenState
+            permission={requiredPermission}
+            title={t('forbidden.title')}
+            description={t('forbidden.desc')}
+            actionLabel={t('forbidden.backToOverview')}
+            onBackToOverview={() => setView(DEFAULT_VIEW)}
+          />
+        </PageReveal>
+      );
+    }
+
+    if (!isDashboardView) {
+      return (
+        <PageReveal
+          viewKey={view}
+          className={isFixedViewport ? 'gap-3 md:min-h-0 md:flex-1' : undefined}
+        >
+          <Suspense fallback={<PageSkeleton />}>
+            {view === 'system-users' ? <LazySystemUsersPage /> : null}
+            {view === 'system-roles' ? <LazySystemRolesPage /> : null}
+            {view === 'system-menus' ? <LazySystemMenusPage /> : null}
+            {view === 'system-departments' ? <LazySystemDepartmentsPage /> : null}
+            {view === 'system-dicts' ? <LazySystemDictsPage /> : null}
+            {view === 'components' ? <LazyComponentsKitPage /> : null}
+            {view === 'access-demo' ? <LazyAccessControlDemoPage /> : null}
+          </Suspense>
+        </PageReveal>
+      );
+    }
+
+    if (error && !data) {
+      return (
+        <BlockingError
+          message={error}
+          contextSummary={contextSummary}
+          onRetry={refreshNow}
+          onReset={resetFilters}
+        />
+      );
+    }
+
+    if (isInitialLoading || !data) {
+      return (
+        <EnterReveal y={8}>
+          <PageSkeleton />
+        </EnterReveal>
+      );
+    }
+
+    return (
+      <PageReveal viewKey={view}>
+        {isEmptySlice ? (
+          <EmptySliceBanner
+            contextSummary={contextSummary}
+            canWiden={filters.region !== 'all'}
+            onWiden={() => setFilters({ region: 'all' })}
+          />
+        ) : null}
+
+        {view === 'overview' ? <OverviewPage data={data} onNavigate={setView} /> : null}
+
+        {view === 'analytics' ? (
+          <Suspense fallback={<PageSkeleton />}>
+            <LazyAnalyticsPage data={data} />
+          </Suspense>
+        ) : null}
+      </PageReveal>
+    );
+  };
+
+  return (
+    <AdminShell
+      activeView={view}
+      filters={filters}
+      isInitialLoading={isDashboardView ? isInitialLoading : isBootstrapping}
+      isRefreshing={isDashboardView ? isRefreshing : false}
+      liveAnnouncement={liveAnnouncement}
+      onSelectView={setView}
+      onChangeFilters={setFilters}
+      onResetFilters={resetFilters}
+      onRefresh={refreshNow}
+      fixedViewport={isFixedViewport}
+    >
+      {isDashboardView && !isForbidden ? (
+        <>
+          <EnterReveal y={8}>
+            <FilterToolbar
+              workspaces={workspaces}
+              activeWorkspace={activeWorkspace}
+              filters={filters}
+              onChange={setFilters}
+              onReset={resetFilters}
+            />
+          </EnterReveal>
+
+          <FilterNotices
+            filters={filters}
+            filterNotice={filterNotice}
+            workspacesError={workspacesError}
+            onDismissNotice={dismissFilterNotice}
+          />
+
+          {refreshWarning && data ? (
+            <RefreshWarning
+              message={refreshWarning}
+              snapshotAt={data.generatedAt}
+              onRetry={refreshNow}
+            />
+          ) : null}
+        </>
+      ) : null}
+
+      {renderContent()}
+    </AdminShell>
+  );
+}
+
+export default App;

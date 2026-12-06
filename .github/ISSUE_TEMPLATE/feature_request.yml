@@ -1,0 +1,41 @@
+name: Feature Request
+description: Propose a new capability, UI kit primitive, API endpoint, or AI convention gate rule.
+title: '[Feature]: '
+labels: ['enhancement']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before proposing a feature, please review `AGENTS.md` to align with our design system, module boundaries, and RBAC architecture.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What limitation or use case are you trying to solve?
+      placeholder: Describe the problem or workflow gap...
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe the desired behavior, API shape, or UI experience.
+      placeholder: Describe how it should work...
+    validations:
+      required: true
+  - type: checkboxes
+    id: affected_layers
+    attributes:
+      label: Affected Layers
+      description: Select all repository layers likely impacted by this proposal.
+      options:
+        - label: '`web/` (React UI, theme tokens, kit primitives, i18n)'
+        - label: '`server/` (Hono routes, Casbin RBAC, PostgreSQL / repository)'
+        - label: '`shared/` (TypeScript contracts and Zod schemas)'
+        - label: '`scripts/` / `tests/` / CI (`AGENTS.md`, `check:conventions`, GitHub Actions)'
+  - type: textarea
+    id: rbac_design
+    attributes:
+      label: RBAC & Design Spec Considerations
+      description: Note any new Casbin permission codes (`shared/auth.ts`), RBAC/entity schemas (`shared/rbac.ts`), migration steps (`server/db/migrations/`), bilingual i18n keys (`en` + `zh-CN`), or `AGENTS.md` token/component considerations.
+      placeholder: Permission codes, schema changes, or UI component reuse notes...

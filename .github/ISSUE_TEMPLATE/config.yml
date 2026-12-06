@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Reporting (GitHub Security Advisories)
+    url: https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability
+    about: Do not open public issues for security vulnerabilities. Follow SECURITY.md and report privately via this repository's Security tab -> Advisories -> Report a vulnerability.
+  - name: Documentation & AI Spec Guidance (README.md / AGENTS.md)
+    url: https://agents.md/
+    about: For setup instructions, architecture boundaries, and AI-agent rules, please read README.md, CONTRIBUTING.md, and AGENTS.md in the repository root.

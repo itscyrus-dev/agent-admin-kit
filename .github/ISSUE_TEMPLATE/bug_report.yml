@@ -1,0 +1,80 @@
+name: Bug Report
+description: Report a defect in the web frontend, Hono API server, shared contracts, or convention gates.
+title: '[Bug]: '
+labels: ['bug', 'triage']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug in **Agent Admin Kit**! Please verify `pnpm check && pnpm build` locally if possible and fill out the details below.
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug Description
+      description: A clear and concise description of what went wrong.
+      placeholder: Describe the unexpected behavior...
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction Steps
+      description: Minimal steps to reproduce the issue.
+      placeholder: |
+        1. Run `pnpm dev`
+        2. Sign in as `admin`
+        3. Navigate to ...
+        4. Observe error ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected vs Actual Behavior
+      description: What you expected to happen and what actually happened.
+      placeholder: |
+        Expected: ...
+        Actual: ...
+    validations:
+      required: true
+  - type: input
+    id: node_version
+    attributes:
+      label: Node.js Version
+      description: Output of `node -v` (Node 20+ / 22 LTS recommended).
+      placeholder: v22.14.0
+    validations:
+      required: true
+  - type: input
+    id: pnpm_version
+    attributes:
+      label: pnpm Version
+      description: Output of `pnpm -v` (expected `11.5.1`).
+      placeholder: 11.5.1
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating System
+      description: OS and architecture (e.g., macOS 15 arm64, Ubuntu 24.04 x64, Windows 11).
+      placeholder: macOS 15.3 (arm64)
+    validations:
+      required: true
+  - type: dropdown
+    id: storage_mode
+    attributes:
+      label: Persistence Mode
+      description: Which backend persistence mode was active?
+      options:
+        - Local JSON fallback (data/store.json)
+        - PostgreSQL (DATABASE_URL configured)
+        - Docker Compose (pnpm docker:up)
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / Command Output
+      description: Relevant browser console errors, `[react-admin-api]` logs, or `pnpm check` output.
+      render: shell
