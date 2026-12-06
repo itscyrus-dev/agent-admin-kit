@@ -24,6 +24,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useI18n } from '@/i18n';
 import {
+  getNavItem,
   NAV_GROUPS,
   NAV_ITEMS,
   NAV_SUB_GROUPS,
@@ -50,13 +51,13 @@ export function SidebarNav({
   const navId = useId();
   const collapsed = !isMobile && state === 'collapsed';
 
-  // Default expanded: ['dashboard', 'system', 'demos']; track user-collapsed groups & sub-groups.
-  const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<NavGroup>>(
-    () => new Set(),
+  // Accordion mode: expand only the active group initially, and allow at most 1 open per level.
+  const [expandedGroup, setExpandedGroup] = useState<NavGroup | null>(
+    () => getNavItem(activeView).group,
   );
-  const [collapsedSubGroups, setCollapsedSubGroups] = useState<
-    ReadonlySet<NavSubGroup>
-  >(() => new Set());
+  const [expandedSubGroup, setExpandedSubGroup] = useState<NavSubGroup | null>(
+    () => getNavItem(activeView).subGroup ?? null,
+  );
 
   type GroupEntry =
     | { kind: 'item'; item: NavItemConfig }
@@ -103,27 +104,11 @@ export function SidebarNav({
   };
 
   const toggleGroup = (groupId: NavGroup) => {
-    setCollapsedGroups((prev) => {
-      const next = new Set(prev);
-      if (next.has(groupId)) {
-        next.delete(groupId);
-      } else {
-        next.add(groupId);
-      }
-      return next;
-    });
+    setExpandedGroup((prev) => (prev === groupId ? null : groupId));
   };
 
   const toggleSubGroup = (subGroupId: NavSubGroup) => {
-    setCollapsedSubGroups((prev) => {
-      const next = new Set(prev);
-      if (next.has(subGroupId)) {
-        next.delete(subGroupId);
-      } else {
-        next.add(subGroupId);
-      }
-      return next;
-    });
+    setExpandedSubGroup((prev) => (prev === subGroupId ? null : subGroupId));
   };
 
   return (
@@ -218,7 +203,7 @@ export function SidebarNav({
                 {visibleGroups.map((group) => {
                   const GroupIcon = group.icon;
                   const groupLabel = t(group.labelKey);
-                  const isExpanded = !collapsedGroups.has(group.id);
+                  const isExpanded = expandedGroup === group.id;
                   const hasActiveChild = group.items.some(
                     (item) => item.id === activeView,
                   );
@@ -315,9 +300,8 @@ export function SidebarNav({
 
                               const SubIcon = entry.subGroup.icon;
                               const subLabel = t(entry.subGroup.labelKey);
-                              const isSubExpanded = !collapsedSubGroups.has(
-                                entry.subGroup.id,
-                              );
+                              const isSubExpanded =
+                                expandedSubGroup === entry.subGroup.id;
                               const hasSubActive = entry.items.some(
                                 (item) => item.id === activeView,
                               );
