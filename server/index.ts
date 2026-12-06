@@ -1,25 +1,34 @@
 import { serve } from '@hono/node-server';
 import { app } from '@server/app';
-import { closePool } from '@server/db/pool';
-import { getCasbinEnforcer } from '@server/lib/casbin';
+import { closePool, isPostgresConfigured } from '@server/db/pool';
+import { syncCasbinPolicies } from '@server/lib/casbin';
 import { repository } from '@server/store/repository';
 
 const hostname = process.env.HOST?.trim() || '127.0.0.1';
 const port = Number(process.env.PORT) || 4000;
 
 async function bootstrap() {
-  const initResult = await repository.initialize();
-  await getCasbinEnforcer();
+  await repository.initialize();
+  await repository.withRequest(true, async () => {
+    await syncCasbinPolicies();
+    return true;
+  });
+  const storage = isPostgresConfigured()
+    ? 'postgres'
+    : process.env.DISABLE_FILE_PERSIST === '1'
+      ? 'memory'
+      : 'file';
 
   const server = serve(
     {
       fetch: app.fetch,
+      serverOptions: { requestTimeout: 30_000, headersTimeout: 15_000 },
       hostname,
       port,
     },
     (info) => {
       console.log(
-        `[agent-admin-api] Hono server listening on http://${info.address}:${info.port} (storage: ${initResult.storage})`,
+        `[agent-admin-api] Hono server listening on http://${info.address}:${info.port} (storage: ${storage})`,
       );
       const publicWebUrl = process.env.PUBLIC_WEB_URL?.trim();
       const publicApiUrl = process.env.PUBLIC_API_URL?.trim();
@@ -35,13 +44,20 @@ async function bootstrap() {
     },
   );
 
+  let closing = false;
   const shutdown = (signal: string) => {
-    console.log(`[react-admin-api] Received ${signal}, shutting down gracefully...`);
-    server.close(() => {
-      void repository
-        .flushPendingPersist()
-        .then(() => closePool())
-        .finally(() => process.exit(0));
+    if (closing) return;
+    closing = true;
+    console.log(`[agent-admin-api] Received ${signal}, shutting down gracefully...`);
+    server.close((error) => {
+      void closePool()
+        .then(() => {
+          if (error) throw error;
+        })
+        .catch((shutdownError: unknown) => {
+          console.error('[agent-admin-api] Shutdown failed:', shutdownError);
+          process.exitCode = 1;
+        });
     });
   };
 
@@ -50,6 +66,6 @@ async function bootstrap() {
 }
 
 void bootstrap().catch((error: unknown) => {
-  console.error('[react-admin-api] Failed to start server:', error);
+  console.error('[agent-admin-api] Failed to start server:', error);
   process.exit(1);
 });

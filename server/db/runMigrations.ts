@@ -10,8 +10,8 @@ async function main() {
   }
 
   try {
-    const pool = await waitForDatabase();
-    const result = await runMigrations(pool);
+    await waitForDatabase();
+    const result = await runMigrations();
     console.log(
       `[react-admin-api] Migrations complete (applied: ${result.applied.length}, skipped: ${result.skipped.length}).`,
     );

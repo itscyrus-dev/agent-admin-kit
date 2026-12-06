@@ -15,6 +15,7 @@ import {
   registerAuthFailureHandler,
   setAuthTokens,
 } from '@/lib/http';
+import { DEMO_MODE } from './demoMode';
 import { AuthContext, type AuthContextValue, type LoginCredentials } from './context';
 
 const LOCK_STORAGE_KEY = 'react-admin-lock-passcode';
@@ -129,7 +130,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     readSession(LOCK_STORAGE_KEY),
   );
   const [rememberedAccount, setRememberedAccount] = useState<string>(
-    () => readLocal(ACCOUNT_STORAGE_KEY) || DEFAULT_DEMO_USERNAME,
+    () => readLocal(ACCOUNT_STORAGE_KEY) || (DEMO_MODE ? DEFAULT_DEMO_USERNAME : ''),
   );
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -175,7 +176,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         }
       }
 
-      if (hasLoginUrlFlag() || readSession(SIGNED_OUT_KEY) === '1') {
+      if (!DEMO_MODE || hasLoginUrlFlag() || readSession(SIGNED_OUT_KEY) === '1') {
         if (cancelled) return;
         setSignedOut(true);
         return;

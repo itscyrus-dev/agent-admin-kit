@@ -25,6 +25,13 @@ export default defineConfig(({ mode }) => {
     root: WEB_DIR,
     envDir: ROOT_DIR,
     plugins: [react(), tailwindcss()],
+    define: {
+      'import.meta.env.VITE_DEMO_MODE': JSON.stringify(
+        mode === 'development' && (process.env.DEMO_MODE ?? env.DEMO_MODE) !== '0'
+          ? '1'
+          : '0',
+      ),
+    },
     resolve: {
       alias: {
         '@': path.resolve(WEB_DIR, './src'),

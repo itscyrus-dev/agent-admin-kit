@@ -11,7 +11,6 @@ import type {
   CasbinPolicyRule,
 } from '@shared/rbac';
 import { syncCasbinRulesToPostgres } from '@server/db/pgSync';
-import { getPool, isPostgresConfigured } from '@server/db/pool';
 import { repository } from '@server/store/repository';
 
 export const CASBIN_MODEL_CONF = `[request_definition]
@@ -29,8 +28,11 @@ e = some(where (p.eft == allow))
 [matchers]
 m = g(r.sub, p.sub) && keyMatch2(r.obj, p.obj) && (r.act == p.act || p.act == "*") || g(r.sub, "role:super")`;
 
-let enforcerInstance: Enforcer | null = null;
-let pendingInit: Promise<Enforcer> | null = null;
+const enforcers = new WeakMap<
+  ReturnType<typeof repository.getRawRoles>,
+  Promise<Enforcer>
+>();
+const permissionCodes = new Set<string>(PERMISSION_CODES);
 
 async function buildHydratedEnforcer(): Promise<Enforcer> {
   const model = newModelFromString(CASBIN_MODEL_CONF);
@@ -45,6 +47,7 @@ async function buildHydratedEnforcer(): Promise<Enforcer> {
     activeRoleById.set(role.id, roleSub);
 
     for (const permission of role.permissions) {
+      if (!permissionCodes.has(permission)) continue;
       const { obj, act } = splitPermissionCode(permission);
       await enforcer.addPolicy(roleSub, obj, act);
     }
@@ -61,49 +64,30 @@ async function buildHydratedEnforcer(): Promise<Enforcer> {
     }
   }
 
-  if (isPostgresConfigured()) {
-    try {
-      const [policies, groupings] = await Promise.all([
-        enforcer.getPolicy(),
-        enforcer.getGroupingPolicy(),
-      ]);
-      await syncCasbinRulesToPostgres(getPool(), policies, groupings);
-    } catch (error) {
-      console.error('[react-admin-api] Failed to sync casbin_rule table:', error);
-    }
-  }
-
   return enforcer;
 }
 
-export async function getCasbinEnforcer(): Promise<Enforcer> {
-  if (enforcerInstance) {
-    return enforcerInstance;
-  }
-  if (!pendingInit) {
-    pendingInit = buildHydratedEnforcer()
-      .then((enforcer) => {
-        enforcerInstance = enforcer;
-        return enforcer;
-      })
-      .finally(() => {
-        pendingInit = null;
-      });
-  }
-  return pendingInit;
+export function getCasbinEnforcer(): Promise<Enforcer> {
+  const roles = repository.getRawRoles();
+  const existing = enforcers.get(roles);
+  if (existing) return existing;
+
+  const enforcer = buildHydratedEnforcer();
+  enforcers.set(roles, enforcer);
+  return enforcer;
 }
 
-export async function syncCasbinPolicies(): Promise<Enforcer> {
-  const rebuildPromise = buildHydratedEnforcer().then((enforcer) => {
-    enforcerInstance = enforcer;
-    return enforcer;
-  });
-  pendingInit = rebuildPromise.finally(() => {
-    if (pendingInit === rebuildPromise) {
-      pendingInit = null;
-    }
-  });
-  return rebuildPromise;
+export async function syncCasbinPolicies(): Promise<void> {
+  enforcers.delete(repository.getRawRoles());
+  const enforcer = await getCasbinEnforcer();
+  const client = repository.getCurrentClient();
+  if (client) {
+    const [policies, groupings] = await Promise.all([
+      enforcer.getPolicy(),
+      enforcer.getGroupingPolicy(),
+    ]);
+    await syncCasbinRulesToPostgres(client, policies, groupings);
+  }
 }
 
 export async function enforcePermission(

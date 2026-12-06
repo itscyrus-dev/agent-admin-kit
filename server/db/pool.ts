@@ -26,6 +26,7 @@ export function getPool(): Pool {
     max: Number(process.env.PG_POOL_MAX) || 10,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 5_000,
+    statement_timeout: 10_000,
   };
 
   poolInstance = new Pool(config);
@@ -75,7 +76,7 @@ export async function checkDatabaseHealth(): Promise<{
   }
 
   try {
-    await getPool().query('SELECT 1');
+    await getPool().query('SELECT 1 FROM auth_sessions, app_store_revision LIMIT 0');
     return { mode: 'postgres', connected: true };
   } catch {
     return { mode: 'postgres', connected: false };

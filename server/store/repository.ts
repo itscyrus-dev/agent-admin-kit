@@ -1,5 +1,9 @@
-import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { randomUUID } from 'node:crypto';
+import { mkdir, open, readFile, rename, rm } from 'node:fs/promises';
+import { isDeepStrictEqual } from 'node:util';
+import type { PoolClient } from 'pg';
+import { z } from 'zod';
 import path from 'node:path';
 import type { PageResult } from '@shared/api';
 import {
@@ -29,9 +33,12 @@ import type {
   UpdateUserInput,
 } from '@shared/rbac';
 import type { UploadedFileRecord } from '@shared/upload';
+import { isDemoMode, isProduction, validateServerConfig } from '@server/config';
 import { runMigrations } from '@server/db/migrate';
-import { loadStoreFromPostgres, saveStoreToPostgres } from '@server/db/pgSync';
+import { loadStoreFromPostgres, saveStoreChanges } from '@server/db/pgSync';
 import { isPostgresConfigured, waitForDatabase } from '@server/db/pool';
+import { inTransaction } from '@server/db/transaction';
+import { hashPassword, verifyPassword } from '@server/lib/password';
 
 export interface StoredUser {
   id: string;
@@ -73,6 +80,21 @@ export interface StoreData {
   dictTypes: StoredDictType[];
   dictItems: DictItem[];
   uploads: UploadedFileRecord[];
+  sessions?: AuthSession[];
+  uploadContents?: Record<string, string>;
+}
+
+interface AuthSession {
+  id: string;
+  userId: string;
+  expiresAt: number;
+}
+
+interface StoreRequest {
+  data: StoreData;
+  client?: PoolClient;
+  pendingUploads: Map<string, Buffer>;
+  changed: boolean;
 }
 
 export interface ListUsersFilter {
@@ -86,34 +108,23 @@ export interface ListUsersFilter {
   sortOrder?: 'asc' | 'desc';
 }
 
-const STORE_FILE_PATH = path.resolve(process.cwd(), 'data', 'store.json');
-const SCRYPT_KEY_LEN = 64;
-const BUILT_IN_DEMO_USERNAMES = new Set(['super', 'admin', 'viewer']);
-
-export function isBuiltInDemoUser(username: string): boolean {
-  return BUILT_IN_DEMO_USERNAMES.has(username.trim().toLowerCase());
-}
-
-export function hashPassword(password: string): string {
-  const salt = randomBytes(16).toString('hex');
-  const derived = scryptSync(password, salt, SCRYPT_KEY_LEN).toString('hex');
-  return `${salt}:${derived}`;
-}
-
-export function verifyPassword(password: string, storedHash: string): boolean {
-  const parts = storedHash.split(':');
-  if (parts.length !== 2) return false;
-  const [salt, expectedHex] = parts;
-  if (!salt || !expectedHex) return false;
-  try {
-    const derivedBuf = scryptSync(password, salt, SCRYPT_KEY_LEN);
-    const expectedBuf = Buffer.from(expectedHex, 'hex');
-    if (derivedBuf.length !== expectedBuf.length) return false;
-    return timingSafeEqual(derivedBuf, expectedBuf);
-  } catch {
-    return false;
-  }
-}
+const requestRejected = Symbol('request rejected');
+const EMPTY_STORE = {
+  users: [],
+  roles: [],
+  menus: [],
+  departments: [],
+  dictTypes: [],
+  dictItems: [],
+  uploads: [],
+} satisfies StoreData;
+const DEMO_PASSWORD = '123456';
+const SEED_USER_ID = /^usr-0(?:0[1-9]|1[0-4])$/;
+const bootstrapAdminSchema = z.object({
+  username: z.string().trim().min(2).max(40),
+  email: z.email().max(80),
+  password: z.string().trim().min(16).max(128),
+});
 
 const ADMIN_PERMISSIONS: PermissionCode[] = [
   'dashboard:overview:view',
@@ -152,7 +163,7 @@ const SEEDED_SVG_PREVIEW = `data:image/svg+xml;base64,${Buffer.from(
   'utf8',
 ).toString('base64')}`;
 
-function createSeedData(): StoreData {
+async function createSeedData(demo: boolean): Promise<StoreData> {
   const now = Date.now();
   const dayMs = 24 * 60 * 60 * 1000;
   const baseTime = now - 90 * dayMs;
@@ -254,7 +265,7 @@ function createSeedData(): StoreData {
     },
   ];
 
-  const defaultPasswordHash = hashPassword('123456');
+  const defaultPasswordHash = demo ? await hashPassword(DEMO_PASSWORD) : '';
 
   const userSeeds: Array<{
     id: string;
@@ -1115,13 +1126,27 @@ function createSeedData(): StoreData {
   ];
 
   return {
-    users,
+    users: demo ? users : [],
     roles,
     menus,
-    departments,
-    dictTypes,
-    dictItems,
-    uploads,
+    departments: demo
+      ? departments
+      : [
+          {
+            id: 'dept-hq',
+            parentId: null,
+            name: 'Headquarters',
+            code: 'HQ',
+            leader: '',
+            email: '',
+            order: 1,
+            status: 'active',
+            createdAt: now,
+          },
+        ],
+    dictTypes: demo ? dictTypes : [],
+    dictItems: demo ? dictItems : [],
+    uploads: demo ? uploads : [],
   };
 }
 
@@ -1145,134 +1170,309 @@ function isValidStoreData(raw: unknown): raw is StoreData {
   );
 }
 
-function ensureBuiltInDemoUsers(store: StoreData): boolean {
-  const seed = createSeedData();
-  const demoTemplates = seed.users.filter((u) =>
-    BUILT_IN_DEMO_USERNAMES.has(u.username),
+async function prepareStore(existing: StoreData): Promise<StoreData> {
+  const empty = (Object.keys(EMPTY_STORE) as (keyof typeof EMPTY_STORE)[]).every(
+    (key) => existing[key].length === 0,
   );
-  let mutated = false;
+  const data = empty ? await createSeedData(isDemoMode()) : structuredClone(existing);
 
-  for (let index = 0; index < demoTemplates.length; index++) {
-    const template = demoTemplates[index];
-    if (!template) continue;
-    const existing = store.users.find(
-      (u) => u.username.toLowerCase() === template.username.toLowerCase(),
-    );
-    if (!existing) {
-      store.users.splice(Math.min(index, store.users.length), 0, template);
-      mutated = true;
-    } else if (existing.status !== 'active') {
-      existing.status = 'active';
-      existing.updatedAt = Date.now();
-      mutated = true;
+  if (!isDemoMode() && isProduction()) {
+    for (const user of data.users) {
+      if (
+        user.status === 'active' &&
+        SEED_USER_ID.test(user.id) &&
+        (await verifyPassword(DEMO_PASSWORD, user.passwordHash))
+      ) {
+        user.status = 'disabled';
+        user.updatedAt = Date.now();
+      }
     }
   }
 
-  return mutated;
+  const superRole = data.roles.find(
+    (role) => role.code === 'super' && role.status === 'active',
+  );
+  if (!superRole) throw new Error('The active Super Admin role is required.');
+
+  if (
+    !data.users.some(
+      (user) => user.status === 'active' && user.roleIds.includes(superRole.id),
+    )
+  ) {
+    const input = bootstrapAdminSchema.safeParse({
+      username: process.env.BOOTSTRAP_ADMIN_USERNAME ?? 'owner',
+      email: process.env.BOOTSTRAP_ADMIN_EMAIL,
+      password: process.env.BOOTSTRAP_ADMIN_PASSWORD,
+    });
+    const department = data.departments.find((entry) => entry.status === 'active');
+    if (!input.success || !department) {
+      throw new Error(
+        'Set BOOTSTRAP_ADMIN_EMAIL and a BOOTSTRAP_ADMIN_PASSWORD of at least 16 characters to initialize an active Super Admin.',
+      );
+    }
+    const { username, email, password } = input.data;
+    const identifiers = [username.toLowerCase(), email.toLowerCase()];
+    if (
+      data.users.some(
+        (user) =>
+          identifiers.includes(user.username.toLowerCase()) ||
+          identifiers.includes(user.email.toLowerCase()),
+      )
+    ) {
+      throw new Error('The bootstrap administrator username and email must be unused.');
+    }
+
+    const now = Date.now();
+    data.users.push({
+      id: `usr-${randomUUID()}`,
+      username,
+      name: username,
+      email: email.toLowerCase(),
+      phone: '',
+      passwordHash: await hashPassword(password),
+      departmentId: department.id,
+      roleIds: [superRole.id],
+      status: 'active',
+      remark: '',
+      lastLoginAt: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+  return data;
 }
 
-class InMemoryRepository {
-  private data: StoreData;
-  private pgEnabled = false;
-  private pgWriteChain: Promise<void> = Promise.resolve();
+async function writeStoreFile(filename: string, snapshot: StoreData): Promise<void> {
+  const directory = path.dirname(filename);
+  await mkdir(directory, { recursive: true, mode: 0o700 });
+  const temporary = `${filename}.${randomUUID()}.tmp`;
+  try {
+    const file = await open(temporary, 'wx', 0o600);
+    try {
+      await file.writeFile(JSON.stringify(snapshot, null, 2), 'utf8');
+      await file.sync();
+    } finally {
+      await file.close();
+    }
+    await rename(temporary, filename);
+  } finally {
+    await rm(temporary, { force: true });
+  }
+}
 
-  constructor() {
-    this.data = this.loadInitialData();
+class Repository {
+  private readonly requests = new AsyncLocalStorage<StoreRequest>();
+  private localData: StoreData = structuredClone(EMPTY_STORE);
+  private opening?: Promise<void>;
+  private writing = Promise.resolve();
+  private readSnapshot?: { revision: string; data: StoreData };
+
+  private get storeFile(): string {
+    return path.resolve(process.env.STORE_FILE || path.join('data', 'store.json'));
   }
 
-  private loadInitialData(): StoreData {
+  private get request(): StoreRequest {
+    const request = this.requests.getStore();
+    if (!request) throw new Error('A repository request is required.');
+    return request;
+  }
+
+  private get data(): StoreData {
+    return this.request.data;
+  }
+
+  getCurrentClient(): PoolClient | undefined {
+    return this.request.client;
+  }
+
+  initialize(): Promise<void> {
+    this.opening ??= this.open().catch((error: unknown) => {
+      this.opening = undefined;
+      throw error;
+    });
+    return this.opening;
+  }
+
+  private async open(): Promise<void> {
+    validateServerConfig();
     if (isPostgresConfigured()) {
-      // Seeded in memory until initialize() loads or seeds PostgreSQL
-      return createSeedData();
-    }
-    if (isPersistenceEnabled() && existsSync(STORE_FILE_PATH)) {
-      try {
-        const text = readFileSync(STORE_FILE_PATH, 'utf8');
-        const parsed: unknown = JSON.parse(text);
-        if (isValidStoreData(parsed)) {
-          if (ensureBuiltInDemoUsers(parsed)) {
-            this.persist(parsed);
-          }
-          return parsed;
-        }
-      } catch {
-        // Fallback to clean seed data if file is missing or corrupted
-      }
-    }
-    const seeded = createSeedData();
-    this.persist(seeded);
-    return seeded;
-  }
-
-  async initialize(): Promise<{
-    storage: 'postgres' | 'file' | 'memory';
-    appliedMigrations: string[];
-  }> {
-    if (!isPostgresConfigured()) {
-      return {
-        storage: isPersistenceEnabled() ? 'file' : 'memory',
-        appliedMigrations: [],
-      };
-    }
-
-    const pool = await waitForDatabase();
-    let appliedMigrations: string[] = [];
-
-    if (process.env.AUTO_MIGRATE !== '0') {
-      const migrationResult = await runMigrations(pool);
-      appliedMigrations = migrationResult.applied;
-    }
-
-    const existing = await loadStoreFromPostgres(pool);
-    if (existing) {
-      const repaired = ensureBuiltInDemoUsers(existing);
-      this.data = existing;
-      if (repaired) {
-        await saveStoreToPostgres(pool, existing);
-      }
-      console.log(
-        `[react-admin-api] Hydrated ${existing.users.length} users & ${existing.roles.length} roles from PostgreSQL.`,
-      );
-    } else {
-      const seeded = createSeedData();
-      this.data = seeded;
-      await saveStoreToPostgres(pool, seeded);
-      console.log(
-        `[react-admin-api] Seeded PostgreSQL with ${seeded.users.length} users, ${seeded.roles.length} roles, and ${seeded.menus.length} menu nodes.`,
-      );
-    }
-
-    this.pgEnabled = true;
-    return { storage: 'postgres', appliedMigrations };
-  }
-
-  async flushPendingPersist(): Promise<void> {
-    await this.pgWriteChain;
-  }
-
-  private persist(snapshot: StoreData = this.data): void {
-    if (this.pgEnabled && isPostgresConfigured()) {
-      const cloned: StoreData = structuredClone(snapshot);
-      this.pgWriteChain = this.pgWriteChain
-        .then(async () => {
-          const pool = await waitForDatabase(3, 300);
-          await saveStoreToPostgres(pool, cloned);
-        })
-        .catch((error: unknown) => {
-          console.error(
-            '[react-admin-api] Failed to persist state to PostgreSQL:',
-            error,
-          );
-        });
+      await waitForDatabase();
+      if (process.env.AUTO_MIGRATE !== '0') await runMigrations();
+      await inTransaction(false, async (client) => {
+        await client.query(
+          "SELECT pg_advisory_xact_lock(hashtext('agent-admin-kit:store'))",
+        );
+        const before = await loadStoreFromPostgres(client);
+        const after = await prepareStore(before);
+        await saveStoreChanges(client, before, after);
+      });
       return;
     }
-    if (!isPersistenceEnabled()) return;
-    try {
-      mkdirSync(path.dirname(STORE_FILE_PATH), { recursive: true });
-      writeFileSync(STORE_FILE_PATH, JSON.stringify(snapshot, null, 2), 'utf8');
-    } catch {
-      // Ignore write failures in read-only or ephemeral environments
+
+    let before: StoreData = structuredClone(EMPTY_STORE);
+    if (isPersistenceEnabled()) {
+      let content: string | undefined;
+      try {
+        content = await readFile(this.storeFile, 'utf8');
+      } catch (error) {
+        if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT'))
+          throw error;
+      }
+      if (content !== undefined) {
+        const parsed: unknown = JSON.parse(content);
+        if (!isValidStoreData(parsed))
+          throw new Error('Invalid store file. Restore it from a backup.');
+        before = parsed;
+      }
     }
+    const after = await prepareStore(before);
+    if (isPersistenceEnabled() && !isDeepStrictEqual(before, after)) {
+      await writeStoreFile(this.storeFile, after);
+    }
+    this.localData = after;
+  }
+
+  private async postgresReadSnapshot(client: PoolClient): Promise<StoreData> {
+    const { rows } = await client.query<{ revision: string }>(
+      'SELECT revision FROM app_store_revision WHERE singleton',
+    );
+    const revision = rows[0]?.revision;
+    if (revision === undefined)
+      throw new Error('PostgreSQL store revision is missing.');
+
+    const previous = this.readSnapshot;
+    if (previous?.revision === revision) return previous.data;
+    const data = await loadStoreFromPostgres(client);
+    this.readSnapshot = { revision, data };
+    return data;
+  }
+
+  async withRequest(write: boolean, run: () => Promise<boolean>): Promise<void> {
+    await this.initialize();
+    if (isPostgresConfigured()) {
+      await inTransaction(!write, async (client) => {
+        // Other API instances must validate writes against the latest committed state.
+        if (write)
+          await client.query(
+            "SELECT pg_advisory_xact_lock(hashtext('agent-admin-kit:store'))",
+          );
+        const before = write
+          ? await loadStoreFromPostgres(client)
+          : await this.postgresReadSnapshot(client);
+        const data = write ? structuredClone(before) : before;
+        const request = {
+          data,
+          client,
+          pendingUploads: new Map<string, Buffer>(),
+          changed: false,
+        };
+
+        const success = await this.requests.run(request, run);
+        if (!success) throw requestRejected;
+        if (request.changed) await saveStoreChanges(client, before, data);
+        for (const [id, content] of request.pendingUploads) {
+          await client.query(
+            'INSERT INTO upload_contents (upload_id, content) VALUES ($1, $2)',
+            [id, content],
+          );
+        }
+      }).catch((error: unknown) => {
+        if (error !== requestRejected) throw error;
+      });
+      return;
+    }
+
+    const runLocal = async () => {
+      const data = write ? structuredClone(this.localData) : this.localData;
+      const request = {
+        data,
+        pendingUploads: new Map<string, Buffer>(),
+        changed: false,
+      };
+      const success = await this.requests.run(request, run);
+      if (success && request.changed) {
+        if (isPersistenceEnabled()) await writeStoreFile(this.storeFile, data);
+        this.localData = data;
+      }
+    };
+    if (!write) return runLocal();
+    const pending = this.writing.then(runLocal);
+    this.writing = pending.catch(() => {});
+    return pending;
+  }
+
+  private markChanged(): void {
+    this.request.changed = true;
+  }
+
+  async createSession(session: AuthSession): Promise<void> {
+    const { client } = this.request;
+    const now = Date.now();
+    if (client) {
+      await client.query('DELETE FROM auth_sessions WHERE expires_at <= $1', [now]);
+      await client.query(
+        'INSERT INTO auth_sessions (id, user_id, expires_at) VALUES ($1, $2, $3)',
+        [session.id, session.userId, session.expiresAt],
+      );
+      return;
+    }
+    this.data.sessions = (this.data.sessions ?? []).filter(
+      (existing) => existing.expiresAt > now,
+    );
+    this.data.sessions.push(session);
+    this.markChanged();
+  }
+
+  async hasSession(id: string, userId: string): Promise<boolean> {
+    const { client } = this.request;
+    const now = Date.now();
+    if (client) {
+      const result = await client.query(
+        'SELECT 1 FROM auth_sessions WHERE id = $1 AND user_id = $2 AND expires_at > $3',
+        [id, userId, now],
+      );
+      return result.rowCount === 1;
+    }
+    return (
+      this.data.sessions?.some(
+        (session) =>
+          session.id === id && session.userId === userId && session.expiresAt > now,
+      ) ?? false
+    );
+  }
+
+  async revokeSession(id: string, userId: string): Promise<void> {
+    const { client } = this.request;
+    if (client) {
+      await client.query('DELETE FROM auth_sessions WHERE id = $1 AND user_id = $2', [
+        id,
+        userId,
+      ]);
+      return;
+    }
+    if (
+      !this.data.sessions?.some(
+        (session) => session.id === id && session.userId === userId,
+      )
+    )
+      return;
+    this.data.sessions = this.data.sessions.filter(
+      (session) => session.id !== id || session.userId !== userId,
+    );
+    this.markChanged();
+  }
+
+  async revokeUserSessions(userId: string): Promise<void> {
+    const { client } = this.request;
+    if (client) {
+      await client.query('DELETE FROM auth_sessions WHERE user_id = $1', [userId]);
+      return;
+    }
+    if (!this.data.sessions?.some((session) => session.userId === userId)) return;
+    this.data.sessions = this.data.sessions.filter(
+      (session) => session.userId !== userId,
+    );
+    this.markChanged();
   }
 
   // ---- Raw accessors (for Casbin hydration) ----
@@ -1304,7 +1504,7 @@ class InMemoryRepository {
     const user = this.data.users.find((u) => u.id === id);
     if (!user) return undefined;
     user.lastLoginAt = Date.now();
-    this.persist();
+    this.markChanged();
     return user;
   }
 
@@ -1450,14 +1650,20 @@ class InMemoryRepository {
   hasUsername(username: string, excludeId?: string): boolean {
     const normalized = username.trim().toLowerCase();
     return this.data.users.some(
-      (u) => u.id !== excludeId && u.username.toLowerCase() === normalized,
+      (u) =>
+        u.id !== excludeId &&
+        (u.username.toLowerCase() === normalized ||
+          u.email.toLowerCase() === normalized),
     );
   }
 
   hasEmail(email: string, excludeId?: string): boolean {
     const normalized = email.trim().toLowerCase();
     return this.data.users.some(
-      (u) => u.id !== excludeId && u.email.toLowerCase() === normalized,
+      (u) =>
+        u.id !== excludeId &&
+        (u.email.toLowerCase() === normalized ||
+          u.username.toLowerCase() === normalized),
     );
   }
 
@@ -1479,15 +1685,15 @@ class InMemoryRepository {
     return Boolean(user && user.roleIds.includes(superRole.id));
   }
 
-  createUser(input: CreateUserInput): SystemUser {
+  async createUser(input: CreateUserInput): Promise<SystemUser> {
     const now = Date.now();
     const record: StoredUser = {
-      id: `usr-${randomUUID().slice(0, 8)}`,
+      id: `usr-${randomUUID()}`,
       username: input.username.trim(),
       name: input.name.trim(),
       email: input.email.trim().toLowerCase(),
       phone: input.phone.trim(),
-      passwordHash: hashPassword(input.password),
+      passwordHash: await hashPassword(input.password),
       departmentId: input.departmentId,
       roleIds: [...new Set(input.roleIds)],
       status: input.status,
@@ -1497,11 +1703,14 @@ class InMemoryRepository {
       updatedAt: now,
     };
     this.data.users.push(record);
-    this.persist();
+    this.markChanged();
     return this.toSystemUser(record);
   }
 
-  updateUser(id: string, input: UpdateUserInput): SystemUser | undefined {
+  async updateUser(
+    id: string,
+    input: UpdateUserInput,
+  ): Promise<SystemUser | undefined> {
     const user = this.data.users.find((u) => u.id === id);
     if (!user) return undefined;
 
@@ -1513,10 +1722,10 @@ class InMemoryRepository {
     if (input.status !== undefined) user.status = input.status;
     if (input.remark !== undefined) user.remark = input.remark.trim();
     if (input.password !== undefined && input.password.length > 0) {
-      user.passwordHash = hashPassword(input.password);
+      user.passwordHash = await hashPassword(input.password);
     }
     user.updatedAt = Date.now();
-    this.persist();
+    this.markChanged();
     return this.toSystemUser(user);
   }
 
@@ -1525,7 +1734,7 @@ class InMemoryRepository {
     if (!user) return undefined;
     user.status = status;
     user.updatedAt = Date.now();
-    this.persist();
+    this.markChanged();
     return this.toSystemUser(user);
   }
 
@@ -1533,7 +1742,7 @@ class InMemoryRepository {
     const idx = this.data.users.findIndex((u) => u.id === id);
     if (idx === -1) return false;
     this.data.users.splice(idx, 1);
-    this.persist();
+    this.markChanged();
     return true;
   }
 
@@ -1592,7 +1801,7 @@ class InMemoryRepository {
   createRole(input: CreateRoleInput): SystemRole {
     const now = Date.now();
     const record: StoredRole = {
-      id: `role-${randomUUID().slice(0, 8)}`,
+      id: `role-${randomUUID()}`,
       code: input.code.trim().toLowerCase(),
       name: input.name.trim(),
       description: input.description.trim(),
@@ -1603,7 +1812,7 @@ class InMemoryRepository {
       updatedAt: now,
     };
     this.data.roles.push(record);
-    this.persist();
+    this.markChanged();
     return this.toSystemRole(record);
   }
 
@@ -1618,7 +1827,7 @@ class InMemoryRepository {
       role.permissions = [...new Set(input.permissions)];
     }
     role.updatedAt = Date.now();
-    this.persist();
+    this.markChanged();
     return this.toSystemRole(role);
   }
 
@@ -1627,7 +1836,7 @@ class InMemoryRepository {
     if (!role) return undefined;
     role.permissions = [...new Set(permissions)];
     role.updatedAt = Date.now();
-    this.persist();
+    this.markChanged();
     return this.toSystemRole(role);
   }
 
@@ -1641,7 +1850,7 @@ class InMemoryRepository {
         user.updatedAt = Date.now();
       }
     }
-    this.persist();
+    this.markChanged();
     return true;
   }
 
@@ -1744,7 +1953,7 @@ class InMemoryRepository {
 
   createMenu(input: CreateMenuInput): MenuNode {
     const record: StoredMenu = {
-      id: `menu-${randomUUID().slice(0, 8)}`,
+      id: `menu-${randomUUID()}`,
       parentId: input.parentId,
       type: input.type,
       title: input.title.trim(),
@@ -1758,7 +1967,7 @@ class InMemoryRepository {
       visible: input.visible,
     };
     this.data.menus.push(record);
-    this.persist();
+    this.markChanged();
     return { ...record };
   }
 
@@ -1778,7 +1987,7 @@ class InMemoryRepository {
     if (input.status !== undefined) menu.status = input.status;
     if (input.visible !== undefined) menu.visible = input.visible;
 
-    this.persist();
+    this.markChanged();
     return { ...menu };
   }
 
@@ -1786,7 +1995,7 @@ class InMemoryRepository {
     const idx = this.data.menus.findIndex((m) => m.id === id);
     if (idx === -1) return false;
     this.data.menus.splice(idx, 1);
-    this.persist();
+    this.markChanged();
     return true;
   }
 
@@ -1907,7 +2116,7 @@ class InMemoryRepository {
 
   createDepartment(input: CreateDepartmentInput): DepartmentNode {
     const record: StoredDepartment = {
-      id: `dept-${randomUUID().slice(0, 8)}`,
+      id: `dept-${randomUUID()}`,
       parentId: input.parentId,
       name: input.name.trim(),
       code: input.code.trim().toUpperCase(),
@@ -1918,7 +2127,7 @@ class InMemoryRepository {
       createdAt: Date.now(),
     };
     this.data.departments.push(record);
-    this.persist();
+    this.markChanged();
     return this.toDepartmentNode(record);
   }
 
@@ -1937,7 +2146,7 @@ class InMemoryRepository {
     if (input.order !== undefined) dept.order = input.order;
     if (input.status !== undefined) dept.status = input.status;
 
-    this.persist();
+    this.markChanged();
     return this.toDepartmentNode(dept);
   }
 
@@ -1945,7 +2154,7 @@ class InMemoryRepository {
     const idx = this.data.departments.findIndex((d) => d.id === id);
     if (idx === -1) return false;
     this.data.departments.splice(idx, 1);
-    this.persist();
+    this.markChanged();
     return true;
   }
 
@@ -1997,7 +2206,7 @@ class InMemoryRepository {
 
   createDictType(input: CreateDictTypeInput): DictType {
     const record: StoredDictType = {
-      id: `dict-${randomUUID().slice(0, 8)}`,
+      id: `dict-${randomUUID()}`,
       code: input.code.trim().toLowerCase(),
       name: input.name.trim(),
       nameZh: input.nameZh.trim(),
@@ -2006,7 +2215,7 @@ class InMemoryRepository {
       createdAt: Date.now(),
     };
     this.data.dictTypes.push(record);
-    this.persist();
+    this.markChanged();
     return this.toDictType(record);
   }
 
@@ -2019,7 +2228,7 @@ class InMemoryRepository {
     if (input.status !== undefined) record.status = input.status;
     if (input.remark !== undefined) record.remark = input.remark.trim();
 
-    this.persist();
+    this.markChanged();
     return this.toDictType(record);
   }
 
@@ -2032,7 +2241,7 @@ class InMemoryRepository {
         (item) => item.typeCode !== removed.code,
       );
     }
-    this.persist();
+    this.markChanged();
     return true;
   }
 
@@ -2062,7 +2271,7 @@ class InMemoryRepository {
 
   createDictItem(typeCode: string, input: CreateDictItemInput): DictItem {
     const record: DictItem = {
-      id: `di-${randomUUID().slice(0, 8)}`,
+      id: `di-${randomUUID()}`,
       typeCode,
       label: input.label.trim(),
       labelZh: input.labelZh.trim(),
@@ -2073,7 +2282,7 @@ class InMemoryRepository {
       remark: input.remark.trim(),
     };
     this.data.dictItems.push(record);
-    this.persist();
+    this.markChanged();
     return { ...record };
   }
 
@@ -2095,7 +2304,7 @@ class InMemoryRepository {
     if (input.status !== undefined) item.status = input.status;
     if (input.remark !== undefined) item.remark = input.remark.trim();
 
-    this.persist();
+    this.markChanged();
     return { ...item };
   }
 
@@ -2105,7 +2314,7 @@ class InMemoryRepository {
     );
     if (idx === -1) return false;
     this.data.dictItems.splice(idx, 1);
-    this.persist();
+    this.markChanged();
     return true;
   }
 
@@ -2124,30 +2333,50 @@ class InMemoryRepository {
 
   createUpload(
     input: Omit<UploadedFileRecord, 'id' | 'url' | 'uploadedAt'>,
+    content: Buffer,
   ): UploadedFileRecord {
-    const id = `file-${randomUUID().slice(0, 8)}`;
+    const id = `file-${randomUUID()}`;
     const record: UploadedFileRecord = {
       id,
       originalName: input.originalName,
       mimeType: input.mimeType,
       size: input.size,
-      url: `/api/v1/uploads/${id}`,
+      url: `/api/v1/uploads/${id}/content`,
       previewDataUrl: input.previewDataUrl,
       uploadedBy: input.uploadedBy,
       uploadedAt: Date.now(),
     };
+    if (this.request.client) {
+      this.request.pendingUploads.set(id, content);
+    } else {
+      (this.data.uploadContents ??= {})[id] = content.toString('base64');
+    }
     this.data.uploads.unshift(record);
-    this.persist();
+    this.markChanged();
     return { ...record };
+  }
+
+  async getUploadContent(id: string): Promise<Buffer | undefined> {
+    const { client } = this.request;
+    if (client) {
+      const result = await client.query<{ content: Buffer }>(
+        'SELECT content FROM upload_contents WHERE upload_id = $1',
+        [id],
+      );
+      return result.rows[0]?.content;
+    }
+    const content = this.data.uploadContents?.[id];
+    return content === undefined ? undefined : Buffer.from(content, 'base64');
   }
 
   deleteUpload(id: string): boolean {
     const idx = this.data.uploads.findIndex((item) => item.id === id);
     if (idx === -1) return false;
     this.data.uploads.splice(idx, 1);
-    this.persist();
+    if (this.data.uploadContents) delete this.data.uploadContents[id];
+    this.markChanged();
     return true;
   }
 }
 
-export const repository = new InMemoryRepository();
+export const repository = new Repository();

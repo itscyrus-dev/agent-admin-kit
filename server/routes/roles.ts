@@ -8,6 +8,11 @@ import {
   updateRoleSchema,
   type EntityStatus,
 } from '@shared/rbac';
+import {
+  canGrantPermissions,
+  canManageRoles,
+  sameMembers,
+} from '@server/lib/authorization';
 import { syncCasbinPolicies } from '@server/lib/casbin';
 import { created, fail, ok, zodErrorHook } from '@server/lib/response';
 import { jwtAuthMiddleware } from '@server/middleware/auth';
@@ -45,6 +50,21 @@ rolesRoutes
         );
       }
 
+      const actor = c.get('authUser');
+      if (
+        input.code.toLowerCase() === 'super' ||
+        (input.permissions.length > 0 &&
+          (!actor.permissions.includes('system:role:assign') ||
+            !canGrantPermissions(actor, input.permissions)))
+      ) {
+        return fail(
+          c,
+          403,
+          ErrorCode.FORBIDDEN,
+          'Cannot grant the selected permissions',
+          'FORBIDDEN',
+        );
+      }
       const role = repository.createRole(input);
       await syncCasbinPolicies();
       return created(c, role, 'Role created');
@@ -69,6 +89,25 @@ rolesRoutes
           ErrorCode.BAD_REQUEST,
           'Super Admin role cannot be disabled',
           'BAD_REQUEST',
+        );
+      }
+
+      const actor = c.get('authUser');
+      const changesPermissions =
+        input.permissions !== undefined &&
+        !sameMembers(input.permissions, existing.permissions);
+      if (
+        !canManageRoles(actor, [id]) ||
+        (changesPermissions &&
+          (!actor.permissions.includes('system:role:assign') ||
+            !canGrantPermissions(actor, input.permissions ?? [])))
+      ) {
+        return fail(
+          c,
+          403,
+          ErrorCode.FORBIDDEN,
+          'Cannot make the requested role changes',
+          'FORBIDDEN',
         );
       }
 
@@ -98,6 +137,9 @@ rolesRoutes
       );
     }
 
+    if (!canManageRoles(c.get('authUser'), [id])) {
+      return fail(c, 403, ErrorCode.FORBIDDEN, 'Cannot manage this role', 'FORBIDDEN');
+    }
     repository.deleteRole(id);
     await syncCasbinPolicies();
     return ok(c, { id, deleted: true }, 'Role deleted');
@@ -134,6 +176,16 @@ rolesRoutes
       }
 
       const { permissions } = c.req.valid('json');
+      const actor = c.get('authUser');
+      if (!canManageRoles(actor, [id]) || !canGrantPermissions(actor, permissions)) {
+        return fail(
+          c,
+          403,
+          ErrorCode.FORBIDDEN,
+          'Cannot grant the selected permissions',
+          'FORBIDDEN',
+        );
+      }
       const updated = repository.updateRolePolicies(id, permissions);
       if (!updated) {
         return fail(c, 404, ErrorCode.NOT_FOUND, 'Role not found', 'NOT_FOUND');

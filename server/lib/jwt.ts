@@ -1,13 +1,15 @@
 import { sign, verify } from 'hono/jwt';
+import { getJwtSecret } from '@server/config';
 
-export const ACCESS_TOKEN_TTL_SEC = 60 * 60 * 2; // 2 hours
+export const ACCESS_TOKEN_TTL_SEC = 60 * 15; // 15 minutes
 export const REFRESH_TOKEN_TTL_SEC = 60 * 60 * 24 * 7; // 7 days
 
 const JWT_ALG = 'HS256' as const;
-const DEFAULT_JWT_SECRET = 'react-admin-dev-jwt-secret';
+const SESSION_ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 
 export interface AccessTokenPayload {
   sub: string;
+  sid: string;
   username: string;
   roles: string[];
   type: 'access';
@@ -17,17 +19,10 @@ export interface AccessTokenPayload {
 
 export interface RefreshTokenPayload {
   sub: string;
-  jti: string;
+  sid: string;
   type: 'refresh';
   iat: number;
   exp: number;
-}
-
-const revokedRefreshTokens = new Set<string>();
-
-function getJwtSecret(): string {
-  const secret = process.env.JWT_SECRET?.trim();
-  return secret && secret.length > 0 ? secret : DEFAULT_JWT_SECRET;
 }
 
 export function isJwtExpiredError(error: unknown): boolean {
@@ -36,12 +31,14 @@ export function isJwtExpiredError(error: unknown): boolean {
 
 export async function signAccessToken(
   userId: string,
+  sessionId: string,
   username: string,
   roles: string[],
 ): Promise<string> {
   const nowSec = Math.floor(Date.now() / 1000);
   const payload = {
     sub: userId,
+    sid: sessionId,
     username,
     roles,
     type: 'access',
@@ -51,11 +48,14 @@ export async function signAccessToken(
   return sign(payload, getJwtSecret(), JWT_ALG);
 }
 
-export async function signRefreshToken(userId: string, jti: string): Promise<string> {
+export async function signRefreshToken(
+  userId: string,
+  sessionId: string,
+): Promise<string> {
   const nowSec = Math.floor(Date.now() / 1000);
   const payload = {
     sub: userId,
-    jti,
+    sid: sessionId,
     type: 'refresh',
     iat: nowSec,
     exp: nowSec + REFRESH_TOKEN_TTL_SEC,
@@ -68,6 +68,8 @@ export async function verifyAccessToken(token: string): Promise<AccessTokenPaylo
   if (
     raw.type !== 'access' ||
     typeof raw.sub !== 'string' ||
+    typeof raw.sid !== 'string' ||
+    !SESSION_ID.test(raw.sid) ||
     typeof raw.username !== 'string' ||
     !Array.isArray(raw.roles) ||
     typeof raw.iat !== 'number' ||
@@ -78,6 +80,7 @@ export async function verifyAccessToken(token: string): Promise<AccessTokenPaylo
   const roles = raw.roles.filter((role): role is string => typeof role === 'string');
   return {
     sub: raw.sub,
+    sid: raw.sid,
     username: raw.username,
     roles,
     type: 'access',
@@ -91,7 +94,8 @@ export async function verifyRefreshToken(token: string): Promise<RefreshTokenPay
   if (
     raw.type !== 'refresh' ||
     typeof raw.sub !== 'string' ||
-    typeof raw.jti !== 'string' ||
+    typeof raw.sid !== 'string' ||
+    !SESSION_ID.test(raw.sid) ||
     typeof raw.iat !== 'number' ||
     typeof raw.exp !== 'number'
   ) {
@@ -99,19 +103,9 @@ export async function verifyRefreshToken(token: string): Promise<RefreshTokenPay
   }
   return {
     sub: raw.sub,
-    jti: raw.jti,
+    sid: raw.sid,
     type: 'refresh',
     iat: raw.iat,
     exp: raw.exp,
   };
-}
-
-export function revokeRefreshToken(jti: string): void {
-  if (jti) {
-    revokedRefreshTokens.add(jti);
-  }
-}
-
-export function isRefreshTokenRevoked(jti: string): boolean {
-  return revokedRefreshTokens.has(jti);
 }

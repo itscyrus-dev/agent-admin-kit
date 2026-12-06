@@ -66,6 +66,15 @@ export const jwtAuthMiddleware = createMiddleware<AppEnv>(async (c, next) => {
     );
   }
 
+  if (!(await repository.hasSession(payload.sid, user.id))) {
+    return fail(
+      c,
+      401,
+      ErrorCode.UNAUTHORIZED,
+      'Session is unavailable',
+      'UNAUTHORIZED',
+    );
+  }
   const userSub = `user:${user.id}`;
   const permissions = await resolveUserPermissions(userSub);
   const profile = repository.toAuthUserProfile(user, permissions);

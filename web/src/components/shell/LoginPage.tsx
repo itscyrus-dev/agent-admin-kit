@@ -1,5 +1,6 @@
 import { IconChartBar, IconSettings } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
+import { DEMO_MODE } from '@/auth/demoMode';
 import { EnterReveal } from '@/components/common/MotionPrimitives';
 import { PasswordInput } from '@/components/common/PasswordInput';
 import { useToast } from '@/components/common/toastContext';
@@ -74,8 +75,10 @@ export function LoginPage({
 }: LoginPageProps) {
   const { t } = useI18n();
   const { showToast } = useToast();
-  const [username, setUsername] = useState(defaultAccount || 'super');
-  const [password, setPassword] = useState('123456');
+  const [username, setUsername] = useState(
+    defaultAccount || (DEMO_MODE ? 'super' : ''),
+  );
+  const [password, setPassword] = useState(DEMO_MODE ? '123456' : '');
   const [remember, setRemember] = useState(true);
   const [hasUsernameError, setHasUsernameError] = useState(false);
   const [hasPasswordError, setHasPasswordError] = useState(false);
@@ -203,52 +206,54 @@ export function LoginPage({
                 noValidate
                 className="flex flex-col gap-5"
               >
-                <div className="flex flex-col gap-2">
-                  <span className="text-[11px] font-medium text-muted-foreground">
-                    {t('login.quickAccounts')}
-                  </span>
-                  <div
-                    role="group"
-                    aria-label={t('login.quickAccounts')}
-                    className="grid grid-cols-3 gap-1.5"
-                  >
-                    {DEMO_ACCOUNT_PRESETS.map((preset) => {
-                      const isSelected =
-                        username.trim() === preset.username &&
-                        password === preset.password;
+                {DEMO_MODE ? (
+                  <div className="flex flex-col gap-2">
+                    <span className="text-[11px] font-medium text-muted-foreground">
+                      {t('login.quickAccounts')}
+                    </span>
+                    <div
+                      role="group"
+                      aria-label={t('login.quickAccounts')}
+                      className="grid grid-cols-3 gap-1.5"
+                    >
+                      {DEMO_ACCOUNT_PRESETS.map((preset) => {
+                        const isSelected =
+                          username.trim() === preset.username &&
+                          password === preset.password;
 
-                      return (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          disabled={isSubmitting}
-                          aria-pressed={isSelected}
-                          onClick={() => applyPreset(preset)}
-                          className={cn(
-                            'touch-target flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border border-transparent px-2 py-2 text-center transition-colors duration-150 focus-visible:border-foreground focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50',
-                            isSelected
-                              ? 'bg-primary text-primary-foreground'
-                              : 'bg-[var(--control-bg)] text-foreground/85 hover:bg-[var(--control-bg-hover)] hover:text-foreground',
-                          )}
-                        >
-                          <span className="w-full truncate text-xs font-medium">
-                            {t(preset.labelKey)}
-                          </span>
-                          <span
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            disabled={isSubmitting}
+                            aria-pressed={isSelected}
+                            onClick={() => applyPreset(preset)}
                             className={cn(
-                              'font-mono text-[10px]',
+                              'touch-target flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border border-transparent px-2 py-2 text-center transition-colors duration-150 focus-visible:border-foreground focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50',
                               isSelected
-                                ? 'text-primary-foreground/75'
-                                : 'text-muted-foreground',
+                                ? 'bg-primary text-primary-foreground'
+                                : 'bg-[var(--control-bg)] text-foreground/85 hover:bg-[var(--control-bg-hover)] hover:text-foreground',
                             )}
                           >
-                            {preset.username}
-                          </span>
-                        </button>
-                      );
-                    })}
+                            <span className="w-full truncate text-xs font-medium">
+                              {t(preset.labelKey)}
+                            </span>
+                            <span
+                              className={cn(
+                                'font-mono text-[10px]',
+                                isSelected
+                                  ? 'text-primary-foreground/75'
+                                  : 'text-muted-foreground',
+                              )}
+                            >
+                              {preset.username}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
+                ) : null}
 
                 <FieldGroup className="gap-4">
                   <Field data-invalid={hasUsernameError}>
@@ -265,7 +270,7 @@ export function LoginPage({
                         setUsername(e.target.value);
                         if (hasUsernameError) setHasUsernameError(false);
                       }}
-                      placeholder="super"
+                      placeholder={t('login.accountLabel')}
                       aria-invalid={hasUsernameError}
                       aria-describedby={
                         hasUsernameError ? 'login-account-error' : undefined
@@ -332,9 +337,11 @@ export function LoginPage({
                       {t('login.remember')}
                     </Label>
                   </div>
-                  <span className="text-xs text-muted-foreground">
-                    {t('login.demoHint')}
-                  </span>
+                  {DEMO_MODE ? (
+                    <span className="text-xs text-muted-foreground">
+                      {t('login.demoHint')}
+                    </span>
+                  ) : null}
                 </div>
 
                 <Button

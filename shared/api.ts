@@ -15,7 +15,9 @@ export const ErrorCode = {
   CONFLICT: 40900,
   PAYLOAD_TOO_LARGE: 41300,
   UNSUPPORTED_MEDIA_TYPE: 41500,
+  RATE_LIMITED: 42900,
   INTERNAL_ERROR: 50000,
+  SERVICE_UNAVAILABLE: 50300,
 } as const;
 
 export type ErrorCodeValue = (typeof ErrorCode)[keyof typeof ErrorCode];

@@ -67,6 +67,7 @@ if (typeof run.status === 'number' && run.status !== 0) {
 }
 
 const modeLabel = isProd ? 'Docker Production (Nginx)' : 'Docker Live Preview (HMR)';
+const publicApiPort = isProd ? webPort : apiPort;
 
 process.stdout.write(
   [
@@ -74,9 +75,8 @@ process.stdout.write(
     '============================================================',
     `  Agent Admin Kit (${modeLabel}) is up!`,
     `  Frontend (Web) : http://127.0.0.1:${webPort}`,
-    `  Backend  (API) : http://127.0.0.1:${apiPort}/api/v1`,
-    `  Health Check   : http://127.0.0.1:${apiPort}/api/v1/health`,
-    '  Demo Accounts  : super / admin / viewer (password: 123456)',
+    `  Backend  (API) : http://127.0.0.1:${publicApiPort}/api/v1`,
+    `  Health Check   : http://127.0.0.1:${publicApiPort}/api/v1/health`,
     '============================================================',
     '',
   ].join('\n'),
