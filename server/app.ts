@@ -10,10 +10,13 @@ import { ErrorCode, type ErrorCodeValue } from '@shared/api';
 import { UPLOAD_MAX_SIZE_BYTES } from '@shared/upload';
 import { isProduction } from '@server/config';
 import { checkDatabaseHealth } from '@server/db/pool';
+import { generatedResources } from '@server/generated/crud';
 import { openApiDocument } from '@server/lib/openapi';
+import { recordAuditFailure, recordAuditSuccess } from '@server/middleware/audit';
 import { loginRateLimit } from '@server/middleware/loginRateLimit';
 import { repository } from '@server/store/repository';
 import { fail, ok } from '@server/lib/response';
+import { auditRoutes } from '@server/routes/audit';
 import { authRoutes } from '@server/routes/auth';
 import { dashboardRoutes } from '@server/routes/dashboard';
 import { departmentsRoutes } from '@server/routes/departments';
@@ -52,6 +55,12 @@ function mapHttpStatusToErrorCode(status: number): {
   }
 }
 
+function isDatabaseConflict(error: unknown): boolean {
+  return (
+    error instanceof DatabaseError && ['23503', '23505'].includes(error.code ?? '')
+  );
+}
+
 export const app = new Hono<AppEnv>();
 
 app.use('*', requestId());
@@ -69,7 +78,12 @@ app.use(
       return origins?.includes(origin) ? origin : undefined;
     },
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
+    allowHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-Request-Id',
+      'X-Read-Consistency',
+    ],
     exposeHeaders: ['X-Request-Id'],
   }),
 );
@@ -141,13 +155,26 @@ app.use('/api/v1/*', async (c, next) => {
     ['GET', 'HEAD', 'OPTIONS'].includes(c.req.method) ||
     c.req.path === '/api/v1/auth/refresh' ||
     c.req.path === '/api/v1/rbac/enforce';
-  await repository.withRequest(!readOnly, async () => {
-    await next();
-    return c.res.status < 400;
-  });
+  try {
+    await repository.withRequest(!readOnly, async () => {
+      await next();
+      if (c.res.status >= 400) return false;
+      await recordAuditSuccess(c);
+      return true;
+    });
+  } catch (error) {
+    let status = 500;
+    if (error instanceof HTTPException) status = error.status;
+    else if (error instanceof SyntaxError) status = 400;
+    else if (isDatabaseConflict(error)) status = 409;
+    await recordAuditFailure(c, status);
+    throw error;
+  }
+  if (c.res.status >= 400) await recordAuditFailure(c, c.res.status);
 });
 
 app.route('/api/v1/auth', authRoutes);
+app.route('/api/v1/system/audit-logs', auditRoutes);
 app.route('/api/v1/system/users', usersRoutes);
 app.route('/api/v1/system/roles', rolesRoutes);
 app.route('/api/v1/system/menus', menusRoutes);
@@ -156,6 +183,10 @@ app.route('/api/v1/system/dicts', dictsRoutes);
 app.route('/api/v1/rbac', rbacRoutes);
 app.route('/api/v1/uploads', uploadsRoutes);
 app.route('/api/v1/dashboard', dashboardRoutes);
+
+for (const resource of generatedResources) {
+  app.route(`/api/v1${resource.path}`, resource.routes);
+}
 
 app.notFound((c) => {
   return fail(
@@ -184,7 +215,7 @@ app.onError((err, c) => {
     );
   }
 
-  if (err instanceof DatabaseError && ['23503', '23505'].includes(err.code ?? '')) {
+  if (isDatabaseConflict(err)) {
     return fail(
       c,
       409,

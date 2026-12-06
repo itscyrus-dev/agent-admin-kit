@@ -33,6 +33,8 @@ services:
       PORT: 4000
       AUTO_MIGRATE: ${AUTO_MIGRATE:-1}
       DATABASE_URL: ${DATABASE_URL:?Set the production PostgreSQL connection URL}
+      DATABASE_READ_URL: ${DATABASE_READ_URL:-}
+      PG_READ_POOL_MAX: ${PG_READ_POOL_MAX:-5}
       JWT_SECRET: ${JWT_SECRET:?Set a random production JWT signing secret}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-owner}

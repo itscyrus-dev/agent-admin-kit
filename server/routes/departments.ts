@@ -7,6 +7,7 @@ import {
   type EntityStatus,
 } from '@shared/rbac';
 import { created, fail, ok, zodErrorHook } from '@server/lib/response';
+import { annotateAudit, auditOperation } from '@server/middleware/audit';
 import { jwtAuthMiddleware } from '@server/middleware/auth';
 import { casbinGuard } from '@server/middleware/casbin';
 import { repository } from '@server/store/repository';
@@ -17,7 +18,7 @@ export const departmentsRoutes = new Hono<AppEnv>();
 departmentsRoutes.use('*', jwtAuthMiddleware);
 
 departmentsRoutes
-  .get('/', casbinGuard('system:dept', 'read'), (c) => {
+  .get('/', casbinGuard('system:dept', 'read'), async (c) => {
     const treeParam = c.req.query('tree');
     const tree = treeParam === '1' || treeParam === 'true';
     const keyword = c.req.query('keyword')?.trim() || undefined;
@@ -25,11 +26,15 @@ departmentsRoutes
     const status: EntityStatus | undefined =
       rawStatus === 'active' || rawStatus === 'disabled' ? rawStatus : undefined;
 
-    const departments = repository.listDepartments({ keyword, status, tree });
+    const departments = await repository.readBusinessSnapshot(
+      c.req.header('X-Read-Consistency'),
+      () => repository.listDepartments({ keyword, status, tree }),
+    );
     return ok(c, departments);
   })
   .post(
     '/',
+    auditOperation('department.create', 'department'),
     casbinGuard('system:dept', 'create'),
     zValidator('json', createDepartmentSchema, zodErrorHook),
     (c) => {
@@ -55,11 +60,13 @@ departmentsRoutes
       }
 
       const dept = repository.createDepartment(input);
+      annotateAudit(c, dept.id);
       return created(c, dept, 'Department created');
     },
   )
   .put(
     '/:id',
+    auditOperation('department.update', 'department'),
     casbinGuard('system:dept', 'update'),
     zValidator('json', updateDepartmentSchema, zodErrorHook),
     (c) => {
@@ -109,33 +116,38 @@ departmentsRoutes
       return ok(c, updated, 'Department updated');
     },
   )
-  .delete('/:id', casbinGuard('system:dept', 'delete'), (c) => {
-    const id = c.req.param('id');
-    const existing = repository.getDepartmentById(id);
-    if (!existing) {
-      return fail(c, 404, ErrorCode.NOT_FOUND, 'Department not found', 'NOT_FOUND');
-    }
+  .delete(
+    '/:id',
+    auditOperation('department.delete', 'department'),
+    casbinGuard('system:dept', 'delete'),
+    (c) => {
+      const id = c.req.param('id');
+      const existing = repository.getDepartmentById(id);
+      if (!existing) {
+        return fail(c, 404, ErrorCode.NOT_FOUND, 'Department not found', 'NOT_FOUND');
+      }
 
-    if (repository.hasDepartmentChildren(id)) {
-      return fail(
-        c,
-        400,
-        ErrorCode.BAD_REQUEST,
-        'Cannot delete a department that still has sub-departments',
-        'BAD_REQUEST',
-      );
-    }
+      if (repository.hasDepartmentChildren(id)) {
+        return fail(
+          c,
+          400,
+          ErrorCode.BAD_REQUEST,
+          'Cannot delete a department that still has sub-departments',
+          'BAD_REQUEST',
+        );
+      }
 
-    if (repository.hasDepartmentMembers(id)) {
-      return fail(
-        c,
-        400,
-        ErrorCode.BAD_REQUEST,
-        'Cannot delete a department that still has assigned members',
-        'BAD_REQUEST',
-      );
-    }
+      if (repository.hasDepartmentMembers(id)) {
+        return fail(
+          c,
+          400,
+          ErrorCode.BAD_REQUEST,
+          'Cannot delete a department that still has assigned members',
+          'BAD_REQUEST',
+        );
+      }
 
-    repository.deleteDepartment(id);
-    return ok(c, { id, deleted: true }, 'Department deleted');
-  });
+      repository.deleteDepartment(id);
+      return ok(c, { id, deleted: true }, 'Department deleted');
+    },
+  );

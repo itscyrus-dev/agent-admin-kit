@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { pageQuerySchema } from '@shared/api';
+import { auditEntrySchema, auditQuerySchema } from '@shared/audit';
+import { crudQuerySchema } from '@shared/crud';
+import { generatedResources } from '@server/generated/crud';
 import { loginSchema, refreshTokenSchema } from '@shared/auth';
 import {
   casbinEnforceSchema,
@@ -407,6 +410,21 @@ function crud(
 
 add('get', '/health/live', 'Check process liveness', health, { public: true });
 add(
+  'post',
+  '/system/users/export',
+  'Export a page of users',
+  z.object({ items: z.array(user) }),
+  {
+    permission: 'system:user:export',
+    body: pageQuerySchema.extend({
+      status: z.enum(['active', 'disabled']).optional(),
+      departmentId: z.string().max(64).optional(),
+      roleId: z.string().max(64).optional(),
+    }),
+  },
+);
+
+add(
   'get',
   '/health',
   'Check storage readiness',
@@ -564,6 +582,45 @@ add('get', '/dashboard/snapshot', 'Get sample dashboard metrics', snapshot, {
   permission: 'dashboard:overview:view',
   query: dashboardFilters.partial(),
 });
+
+add(
+  'get',
+  '/system/audit-logs',
+  'List management audit events',
+  z.object({
+    items: z.array(auditEntrySchema),
+    page: count,
+    pageSize: count,
+    total: count,
+    totalPages: count,
+  }),
+  {
+    permission: 'system:audit:read',
+    query: z.object(auditQuerySchema.shape),
+    errors: [400],
+  },
+);
+
+for (const resource of generatedResources) {
+  const { path, permission, record } = resource;
+  crud(path, path.slice('/system/'.length), permission, {
+    entity: record,
+    create: resource.request,
+    update: resource.update,
+    list: z.object({
+      items: z.array(record),
+      page: count,
+      pageSize: count,
+      total: count,
+      totalPages: count,
+    }),
+    query: crudQuerySchema,
+  });
+  add('get', `${path}/{id}`, 'Get a record', record, {
+    permission: `${permission}:read`,
+    errors: [400, 404],
+  });
+}
 
 export const openApiDocument = {
   openapi: '3.1.0',

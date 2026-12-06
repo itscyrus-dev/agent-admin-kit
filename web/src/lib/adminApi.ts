@@ -134,6 +134,13 @@ export const usersApi = {
     });
   },
 
+  exportPage(params: UserListParams): Promise<{ items: SystemUser[] }> {
+    return http.post('/system/users/export', {
+      ...params,
+      status: normalizeStatusParam(params.status),
+    });
+  },
+
   create(input: CreateUserInput): Promise<SystemUser> {
     return http.post<SystemUser>('/system/users', input);
   },

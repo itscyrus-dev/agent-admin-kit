@@ -1,0 +1,45 @@
+groups:
+  - name: agent-admin-worker
+    rules:
+      - alert: AgentAdminWorkerUnavailable
+        expr: |
+          up{job="agent-admin-worker"} == 0
+          or absent(up{job="agent-admin-worker"})
+          or (agent_admin_worker_ready{job="agent-admin-worker"} == 0)
+          or (time() - agent_admin_worker_heartbeat_timestamp_seconds{job="agent-admin-worker"} > 60)
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Agent Admin worker is unavailable or no longer consuming jobs
+
+      - alert: AgentAdminQueueBacklog
+        expr: max by (job, driver, queue_namespace) (agent_admin_queue_jobs{job="agent-admin-worker",state="ready"}) > 100
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Agent Admin has more than 100 ready jobs
+
+      - alert: AgentAdminQueueFailedJobs
+        expr: max by (job, driver, queue_namespace) (agent_admin_queue_jobs{job="agent-admin-worker",state="failed"}) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Agent Admin has retained jobs that exhausted their attempts
+
+      - alert: AgentAdminCronOverdue
+        expr: max by (job, driver, queue_namespace, schedule) (agent_admin_cron_overdue{job="agent-admin-worker"}) == 1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: A scheduled Agent Admin job passed its success deadline
+
+      - alert: AgentAdminCronTelemetryWriteFailed
+        expr: increase(agent_admin_cron_record_errors_total{job="agent-admin-worker"}[10m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: Agent Admin failed to persist a scheduled job success

@@ -120,10 +120,10 @@ function getApiErrorMessage(error: unknown, fallback: string): string {
 }
 
 function escapeCsvCell(value: string): string {
-  if (/[",\r\n]/.test(value)) {
-    return `"${value.replaceAll('"', '""')}"`;
-  }
-  return value;
+  const safeValue = /^[\t\r\n]|^\s*[=+@-]/.test(value) ? `'${value}` : value;
+  return /[",\r\n]/.test(safeValue)
+    ? `"${safeValue.replaceAll('"', '""')}"`
+    : safeValue;
 }
 
 function downloadUsersCsv(
@@ -224,6 +224,7 @@ export function SystemUsersPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const [exporting, setExporting] = useState(false);
   const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null);
 
   const canReadDepts = hasPermission('system:dept:read');
@@ -508,12 +509,32 @@ export function SystemUsersPage() {
     [page, showToast, t, triggerReload, updateToast, usersPage.items.length],
   );
 
-  const handleExportCsv = () => {
-    downloadUsersCsv(usersPage.items, formatTimestamp, t('sysUsers.neverLoggedIn'));
-    showToast({
-      title: t('sysUsers.exportSuccess', { count: usersPage.items.length }),
-      variant: 'success',
-    });
+  const handleExportCsv = async () => {
+    setExporting(true);
+    try {
+      const { items } = await usersApi.exportPage({
+        page,
+        pageSize,
+        keyword: debouncedKeyword || undefined,
+        status: statusFilter,
+        departmentId: departmentFilter === 'all' ? undefined : departmentFilter,
+        roleId: roleFilter === 'all' ? undefined : roleFilter,
+      });
+      downloadUsersCsv(items, formatTimestamp, t('sysUsers.neverLoggedIn'));
+      showToast({
+        title: t('sysUsers.exportSuccess', { count: items.length }),
+        variant: 'success',
+      });
+    } catch (error) {
+      showToast({
+        title: t('crud.actionFailed', {
+          message: getApiErrorMessage(error, t('crud.loadFailed')),
+        }),
+        variant: 'error',
+      });
+    } finally {
+      setExporting(false);
+    }
   };
 
   const handleToggleRole = (roleId: string) => {
@@ -967,8 +988,11 @@ export function SystemUsersPage() {
                     type="button"
                     variant="secondary"
                     size="sm"
-                    disabled={usersPage.items.length === 0}
-                    onClick={handleExportCsv}
+                    disabled={loading || exporting || usersPage.items.length === 0}
+                    aria-busy={exporting}
+                    onClick={() => {
+                      void handleExportCsv();
+                    }}
                     className="touch-target h-8 rounded-full border-0 bg-[var(--control-bg)] px-3 text-xs font-medium text-foreground hover:bg-[var(--control-bg-hover)]"
                   >
                     <IconDownload aria-hidden="true" data-icon="inline-start" />

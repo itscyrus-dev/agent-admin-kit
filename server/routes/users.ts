@@ -6,6 +6,7 @@ import { createUserSchema, updateStatusSchema, updateUserSchema } from '@shared/
 import { canManageRoles, sameMembers } from '@server/lib/authorization';
 import { syncCasbinPolicies } from '@server/lib/casbin';
 import { created, fail, ok, paginated, zodErrorHook } from '@server/lib/response';
+import { annotateAudit, auditOperation } from '@server/middleware/audit';
 import { jwtAuthMiddleware } from '@server/middleware/auth';
 import { casbinGuard } from '@server/middleware/casbin';
 import { repository } from '@server/store/repository';
@@ -36,7 +37,21 @@ usersRoutes
     },
   )
   .post(
+    '/export',
+    auditOperation('user.export', 'user'),
+    casbinGuard('system:user', 'export'),
+    casbinGuard('system:user', 'read'),
+    zValidator('json', listUsersQuerySchema, zodErrorHook),
+    (c) => {
+      const { items } = repository.listUsers(c.req.valid('json'));
+      annotateAudit(c, undefined, { exportedCount: items.length });
+      c.header('Cache-Control', 'private, no-store');
+      return ok(c, { items });
+    },
+  )
+  .post(
     '/',
+    auditOperation('user.create', 'user'),
     casbinGuard('system:user', 'create'),
     zValidator('json', createUserSchema, zodErrorHook),
     async (c) => {
@@ -101,12 +116,17 @@ usersRoutes
         );
       }
       const user = await repository.createUser(input);
+      annotateAudit(c, user.id, {
+        roles: { before: [], after: user.roleIds },
+        status: { before: null, after: user.status },
+      });
       await syncCasbinPolicies();
       return created(c, user, 'User created');
     },
   )
   .put(
     '/:id',
+    auditOperation('user.update', 'user'),
     casbinGuard('system:user', 'update'),
     zValidator('json', updateUserSchema, zodErrorHook),
     async (c) => {
@@ -216,11 +236,21 @@ usersRoutes
       ) {
         await syncCasbinPolicies();
       }
+      annotateAudit(c, id, {
+        ...(changesRoles
+          ? { roles: { before: existing.roleIds, after: updated.roleIds } }
+          : {}),
+        ...(existing.status !== updated.status
+          ? { status: { before: existing.status, after: updated.status } }
+          : {}),
+        ...(input.password !== undefined ? { passwordReset: true } : {}),
+      });
       return ok(c, updated, 'User updated');
     },
   )
   .patch(
     '/:id/status',
+    auditOperation('user.status.update', 'user'),
     casbinGuard('system:user', 'update'),
     zValidator('json', updateStatusSchema, zodErrorHook),
     async (c) => {
@@ -273,52 +303,60 @@ usersRoutes
 
       if (status === 'disabled') await repository.revokeUserSessions(id);
       await syncCasbinPolicies();
+      annotateAudit(c, id, {
+        status: { before: existing.status, after: updated.status },
+      });
       return ok(c, updated, 'User status updated');
     },
   )
-  .delete('/:id', casbinGuard('system:user', 'delete'), async (c) => {
-    const id = c.req.param('id');
-    const existing = repository.getUserById(id);
-    if (!existing) {
-      return fail(c, 404, ErrorCode.NOT_FOUND, 'User not found', 'NOT_FOUND');
-    }
+  .delete(
+    '/:id',
+    auditOperation('user.delete', 'user'),
+    casbinGuard('system:user', 'delete'),
+    async (c) => {
+      const id = c.req.param('id');
+      const existing = repository.getUserById(id);
+      if (!existing) {
+        return fail(c, 404, ErrorCode.NOT_FOUND, 'User not found', 'NOT_FOUND');
+      }
 
-    const authUser = c.get('authUser');
-    if (id === authUser.id) {
-      return fail(
-        c,
-        400,
-        ErrorCode.BAD_REQUEST,
-        'You cannot delete your own account',
-        'BAD_REQUEST',
-      );
-    }
+      const authUser = c.get('authUser');
+      if (id === authUser.id) {
+        return fail(
+          c,
+          400,
+          ErrorCode.BAD_REQUEST,
+          'You cannot delete your own account',
+          'BAD_REQUEST',
+        );
+      }
 
-    if (!canManageRoles(authUser, existing.roleIds)) {
-      return fail(
-        c,
-        403,
-        ErrorCode.FORBIDDEN,
-        'Cannot manage this account',
-        'FORBIDDEN',
-      );
-    }
+      if (!canManageRoles(authUser, existing.roleIds)) {
+        return fail(
+          c,
+          403,
+          ErrorCode.FORBIDDEN,
+          'Cannot manage this account',
+          'FORBIDDEN',
+        );
+      }
 
-    if (
-      repository.isUserSuperAdmin(id) &&
-      repository.countActiveSuperAdmins(id) === 0
-    ) {
-      return fail(
-        c,
-        400,
-        ErrorCode.BAD_REQUEST,
-        'Cannot delete the last Super Admin account',
-        'BAD_REQUEST',
-      );
-    }
+      if (
+        repository.isUserSuperAdmin(id) &&
+        repository.countActiveSuperAdmins(id) === 0
+      ) {
+        return fail(
+          c,
+          400,
+          ErrorCode.BAD_REQUEST,
+          'Cannot delete the last Super Admin account',
+          'BAD_REQUEST',
+        );
+      }
 
-    await repository.revokeUserSessions(id);
-    repository.deleteUser(id);
-    await syncCasbinPolicies();
-    return ok(c, { id, deleted: true }, 'User deleted');
-  });
+      await repository.revokeUserSessions(id);
+      repository.deleteUser(id);
+      await syncCasbinPolicies();
+      return ok(c, { id, deleted: true }, 'User deleted');
+    },
+  );

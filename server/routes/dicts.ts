@@ -9,6 +9,7 @@ import {
   type EntityStatus,
 } from '@shared/rbac';
 import { created, fail, ok, zodErrorHook } from '@server/lib/response';
+import { annotateAudit, auditOperation } from '@server/middleware/audit';
 import { jwtAuthMiddleware } from '@server/middleware/auth';
 import { casbinGuard } from '@server/middleware/casbin';
 import { repository } from '@server/store/repository';
@@ -19,17 +20,21 @@ export const dictsRoutes = new Hono<AppEnv>();
 dictsRoutes.use('*', jwtAuthMiddleware);
 
 dictsRoutes
-  .get('/', casbinGuard('system:dict', 'read'), (c) => {
+  .get('/', casbinGuard('system:dict', 'read'), async (c) => {
     const keyword = c.req.query('keyword')?.trim() || undefined;
     const rawStatus = c.req.query('status')?.trim();
     const status: EntityStatus | undefined =
       rawStatus === 'active' || rawStatus === 'disabled' ? rawStatus : undefined;
 
-    const types = repository.listDictTypes({ keyword, status });
+    const types = await repository.readBusinessSnapshot(
+      c.req.header('X-Read-Consistency'),
+      () => repository.listDictTypes({ keyword, status }),
+    );
     return ok(c, types);
   })
   .post(
     '/',
+    auditOperation('dictionary.create', 'dictionary'),
     casbinGuard('system:dict', 'create'),
     zValidator('json', createDictTypeSchema, zodErrorHook),
     (c) => {
@@ -45,11 +50,13 @@ dictsRoutes
       }
 
       const dictType = repository.createDictType(input);
+      annotateAudit(c, dictType.id);
       return created(c, dictType, 'Dictionary created');
     },
   )
   .put(
     '/:id',
+    auditOperation('dictionary.update', 'dictionary'),
     casbinGuard('system:dict', 'update'),
     zValidator('json', updateDictTypeSchema, zodErrorHook),
     (c) => {
@@ -80,22 +87,27 @@ dictsRoutes
       return ok(c, updated, 'Dictionary updated');
     },
   )
-  .delete('/:id', casbinGuard('system:dict', 'delete'), (c) => {
-    const id = c.req.param('id');
-    const existing = repository.getDictTypeById(id);
-    if (!existing) {
-      return fail(
-        c,
-        404,
-        ErrorCode.NOT_FOUND,
-        'Dictionary type not found',
-        'NOT_FOUND',
-      );
-    }
+  .delete(
+    '/:id',
+    auditOperation('dictionary.delete', 'dictionary'),
+    casbinGuard('system:dict', 'delete'),
+    (c) => {
+      const id = c.req.param('id');
+      const existing = repository.getDictTypeById(id);
+      if (!existing) {
+        return fail(
+          c,
+          404,
+          ErrorCode.NOT_FOUND,
+          'Dictionary type not found',
+          'NOT_FOUND',
+        );
+      }
 
-    repository.deleteDictType(id);
-    return ok(c, { id, deleted: true }, 'Dictionary deleted');
-  })
+      repository.deleteDictType(id);
+      return ok(c, { id, deleted: true }, 'Dictionary deleted');
+    },
+  )
   .get('/:code/items', casbinGuard('system:dict', 'read'), (c) => {
     const code = c.req.param('code');
     const dictType = repository.getDictTypeByCode(code);
@@ -114,6 +126,7 @@ dictsRoutes
   })
   .post(
     '/:code/items',
+    auditOperation('dictionary-item.create', 'dictionary-item'),
     casbinGuard('system:dict', 'create'),
     zValidator('json', createDictItemSchema, zodErrorHook),
     (c) => {
@@ -141,11 +154,13 @@ dictsRoutes
       }
 
       const item = repository.createDictItem(dictType.code, input);
+      annotateAudit(c, item.id);
       return created(c, item, 'Dictionary item created');
     },
   )
   .put(
     '/:code/items/:itemId',
+    auditOperation('dictionary-item.update', 'dictionary-item', 'itemId'),
     casbinGuard('system:dict', 'update'),
     zValidator('json', updateDictItemSchema, zodErrorHook),
     (c) => {
@@ -201,31 +216,36 @@ dictsRoutes
       return ok(c, updated, 'Dictionary item updated');
     },
   )
-  .delete('/:code/items/:itemId', casbinGuard('system:dict', 'delete'), (c) => {
-    const code = c.req.param('code');
-    const itemId = c.req.param('itemId');
-    const dictType = repository.getDictTypeByCode(code);
-    if (!dictType) {
-      return fail(
-        c,
-        404,
-        ErrorCode.NOT_FOUND,
-        `Dictionary "${code}" not found`,
-        'NOT_FOUND',
-      );
-    }
+  .delete(
+    '/:code/items/:itemId',
+    auditOperation('dictionary-item.delete', 'dictionary-item', 'itemId'),
+    casbinGuard('system:dict', 'delete'),
+    (c) => {
+      const code = c.req.param('code');
+      const itemId = c.req.param('itemId');
+      const dictType = repository.getDictTypeByCode(code);
+      if (!dictType) {
+        return fail(
+          c,
+          404,
+          ErrorCode.NOT_FOUND,
+          `Dictionary "${code}" not found`,
+          'NOT_FOUND',
+        );
+      }
 
-    const existing = repository.getDictItemById(dictType.code, itemId);
-    if (!existing) {
-      return fail(
-        c,
-        404,
-        ErrorCode.NOT_FOUND,
-        'Dictionary item not found',
-        'NOT_FOUND',
-      );
-    }
+      const existing = repository.getDictItemById(dictType.code, itemId);
+      if (!existing) {
+        return fail(
+          c,
+          404,
+          ErrorCode.NOT_FOUND,
+          'Dictionary item not found',
+          'NOT_FOUND',
+        );
+      }
 
-    repository.deleteDictItem(dictType.code, itemId);
-    return ok(c, { id: itemId, deleted: true }, 'Dictionary item deleted');
-  });
+      repository.deleteDictItem(dictType.code, itemId);
+      return ok(c, { id: itemId, deleted: true }, 'Dictionary item deleted');
+    },
+  );

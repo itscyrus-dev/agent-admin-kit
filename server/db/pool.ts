@@ -1,6 +1,7 @@
 import { Pool, type PoolConfig } from 'pg';
 
 let poolInstance: Pool | null = null;
+let replicaPool: Pool | null = null;
 
 export function getDatabaseUrl(): string | null {
   const url = process.env.DATABASE_URL?.trim();
@@ -21,20 +22,41 @@ export function getPool(): Pool {
     throw new Error('DATABASE_URL is not configured.');
   }
 
-  const config: PoolConfig = {
-    connectionString,
-    max: Number(process.env.PG_POOL_MAX) || 10,
-    idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 5_000,
-    statement_timeout: 10_000,
-  };
-
-  poolInstance = new Pool(config);
-  poolInstance.on('error', (error) => {
-    console.error('[react-admin-api] Unexpected PostgreSQL pool error:', error);
-  });
-
+  poolInstance = createPool(
+    {
+      connectionString,
+      max: Number(process.env.PG_POOL_MAX) || 10,
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 5_000,
+      statement_timeout: 10_000,
+    },
+    'primary',
+  );
   return poolInstance;
+}
+
+function createPool(config: PoolConfig, name: string): Pool {
+  const pool = new Pool(config);
+  pool.on('error', (error) => {
+    console.error(`[agent-admin-api] PostgreSQL ${name} pool error:`, error.message);
+  });
+  return pool;
+}
+
+export function getReadPool(): Pool | null {
+  const connectionString = process.env.DATABASE_READ_URL?.trim();
+  if (!connectionString || !isPostgresConfigured()) return null;
+  replicaPool ??= createPool(
+    {
+      connectionString,
+      max: Number(process.env.PG_READ_POOL_MAX) || 5,
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 1_000,
+      statement_timeout: 2_000,
+    },
+    'replica',
+  );
+  return replicaPool;
 }
 
 export async function waitForDatabase(
@@ -84,8 +106,8 @@ export async function checkDatabaseHealth(): Promise<{
 }
 
 export async function closePool(): Promise<void> {
-  if (!poolInstance) return;
-  const current = poolInstance;
+  const current = [poolInstance, replicaPool];
   poolInstance = null;
-  await current.end();
+  replicaPool = null;
+  await Promise.all(current.map((pool) => pool?.end()));
 }

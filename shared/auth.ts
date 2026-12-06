@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { GENERATED_PERMISSIONS } from './generated-permissions';
 
 export type RoleCode = 'super' | 'admin' | 'viewer' | (string & {});
 
@@ -17,6 +18,7 @@ export const PERMISSION_CODES = [
   'system:role:update',
   'system:role:delete',
   'system:role:assign',
+  'system:audit:read',
   'system:menu:read',
   'system:menu:create',
   'system:menu:update',
@@ -32,8 +34,11 @@ export const PERMISSION_CODES = [
   'file:upload:read',
   'file:upload:create',
   'file:upload:delete',
+  ...GENERATED_PERMISSIONS,
+  // <demos-only>
   'demo:components:view',
   'demo:access:view',
+  // </demos-only>
 ] as const;
 
 export type PermissionCode = (typeof PERMISSION_CODES)[number];
