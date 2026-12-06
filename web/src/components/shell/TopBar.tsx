@@ -4,6 +4,7 @@ import {
   IconMinimize,
   IconReload,
   IconSearch,
+  IconSettings,
 } from '@tabler/icons-react';
 import type { DashboardFilters, DashboardView } from '@shared/dashboard';
 import { Badge } from '@/components/ui/badge';
@@ -20,10 +21,10 @@ import { SidebarTrigger } from '@/components/ui/sidebar';
 import { Spinner } from '@/components/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useFullscreen } from '@/hooks/useFullscreen';
-import type { ThemeMode, ThemePaletteId, ThemePreference } from '@/hooks/useThemeMode';
+import type { ThemePreference } from '@/hooks/useThemeMode';
 import { useI18n } from '@/i18n';
 import { getEnvironmentOption } from '@/lib/filters';
-import { getNavGroup, getNavItem } from '@/lib/navigation';
+import { getNavGroup, getNavItem, getNavSubGroup } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { ThemeSwitcher } from './ThemeSwitcher';
@@ -34,9 +35,7 @@ interface TopBarProps {
   filters: DashboardFilters;
   isInitialLoading: boolean;
   isRefreshing: boolean;
-  theme: ThemeMode;
   themePreference: ThemePreference;
-  palette: ThemePaletteId;
   userName: string;
   userEmail: string;
   roleBadge: string;
@@ -44,8 +43,7 @@ interface TopBarProps {
   onOpenProfile?: () => void;
   onRefresh: () => void;
   onCycleTheme: () => void;
-  onChangeThemePreference: (next: ThemePreference) => void;
-  onChangePalette: (next: ThemePaletteId) => void;
+  onOpenPreferences: () => void;
   onOpenSearch: () => void;
   onOpenLock: () => void;
   onSignOut: () => void;
@@ -59,9 +57,7 @@ export function TopBar({
   filters,
   isInitialLoading,
   isRefreshing,
-  theme,
   themePreference,
-  palette,
   userName,
   userEmail,
   roleBadge,
@@ -69,8 +65,7 @@ export function TopBar({
   onOpenProfile,
   onRefresh,
   onCycleTheme,
-  onChangeThemePreference,
-  onChangePalette,
+  onOpenPreferences,
   onOpenSearch,
   onOpenLock,
   onSignOut,
@@ -80,12 +75,14 @@ export function TopBar({
 
   const navItem = getNavItem(activeView);
   const navGroup = getNavGroup(navItem.group);
+  const navSubGroup = getNavSubGroup(navItem.subGroup);
   const SectionIcon = navGroup.icon;
   const PageIcon = navItem.icon;
   const envMeta = getEnvironmentOption(filters.environment);
   const showEnvBadge = filters.environment !== 'production';
 
   const groupLabel = t(navGroup.labelKey);
+  const subGroupLabel = navSubGroup ? t(navSubGroup.labelKey) : null;
   const pageLabel = t(navItem.labelKey);
   const envShortLabel = t(`filters.env.${envMeta.id}.short`);
 
@@ -106,6 +103,15 @@ export function TopBar({
               </BreadcrumbItem>
 
               <BreadcrumbSeparator className="hidden text-muted-foreground/65 sm:inline-flex" />
+
+              {subGroupLabel ? (
+                <>
+                  <BreadcrumbItem className="hidden shrink-0 items-center gap-1.5 text-muted-foreground md:inline-flex">
+                    <span>{subGroupLabel}</span>
+                  </BreadcrumbItem>
+                  <BreadcrumbSeparator className="hidden text-muted-foreground/65 md:inline-flex" />
+                </>
+              ) : null}
 
               <BreadcrumbItem className="min-w-0">
                 <BreadcrumbPage className="min-w-0">
@@ -172,14 +178,28 @@ export function TopBar({
             </TooltipContent>
           </Tooltip>
 
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                data-slot="topbar-preferences-trigger"
+                aria-label={t('topbar.preferences')}
+                onClick={onOpenPreferences}
+                className={ICON_BTN_CLASS}
+              >
+                <IconSettings aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={6}>
+              {t('topbar.preferences')}
+            </TooltipContent>
+          </Tooltip>
+
           <ThemeSwitcher
-            theme={theme}
             themePreference={themePreference}
-            palette={palette}
             onCycleTheme={onCycleTheme}
-            onChangeThemePreference={onChangeThemePreference}
-            onChangePalette={onChangePalette}
-            className="mx-0.5"
           />
 
           <LanguageSwitcher variant="topbar" />

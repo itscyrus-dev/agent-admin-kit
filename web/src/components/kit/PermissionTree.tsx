@@ -25,6 +25,8 @@ export interface PermissionTreeProps {
   onChange: (nextPermissions: string[]) => void;
   locale?: 'en' | 'zh-CN';
   disabled?: boolean;
+  /** Stretch to fill parent flex container height instead of clamping at max-h-80. */
+  fillHeight?: boolean;
   labels?: PermissionTreeLabels;
   className?: string;
 }
@@ -267,6 +269,7 @@ export function PermissionTree({
   onChange,
   locale = 'en',
   disabled = false,
+  fillHeight = false,
   labels,
   className,
 }: PermissionTreeProps) {
@@ -348,10 +351,11 @@ export function PermissionTree({
     <div
       className={cn(
         'flex flex-col gap-2.5 rounded-xl border border-border/80 bg-card p-3',
+        fillHeight && 'min-h-0 flex-1',
         className,
       )}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2.5">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2.5">
         <span className="text-xs font-medium text-muted-foreground tabular-nums">
           {countLabel}
         </span>
@@ -403,7 +407,10 @@ export function PermissionTree({
         <div
           role="tree"
           aria-multiselectable="true"
-          className="flex max-h-80 flex-col gap-0.5 overflow-y-auto pr-1"
+          className={cn(
+            'flex flex-col gap-0.5 overflow-y-auto pr-1',
+            fillHeight ? 'min-h-0 flex-1' : 'max-h-80',
+          )}
         >
           {nodes.map((node) => (
             <PermissionTreeRow

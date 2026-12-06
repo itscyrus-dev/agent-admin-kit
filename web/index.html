@@ -31,6 +31,36 @@
         if (storedPalette && storedPalette !== 'default') {
           document.documentElement.setAttribute('data-theme-palette', storedPalette);
         }
+        const storedRadius = localStorage.getItem('react-admin-radius');
+        if (
+          storedRadius === '0' ||
+          storedRadius === '0.25' ||
+          storedRadius === '0.5' ||
+          storedRadius === '0.75' ||
+          storedRadius === '1'
+        ) {
+          document.documentElement.style.setProperty('--radius', storedRadius + 'rem');
+        }
+        const storedFontSize = Number(localStorage.getItem('react-admin-font-size'));
+        if (
+          Number.isFinite(storedFontSize) &&
+          storedFontSize >= 12 &&
+          storedFontSize <= 20
+        ) {
+          document.documentElement.style.fontSize = storedFontSize + 'px';
+        }
+        if (localStorage.getItem('react-admin-dark-sidebar') === 'true') {
+          document.documentElement.setAttribute('data-dark-sidebar', 'true');
+        }
+        if (localStorage.getItem('react-admin-dark-header') === 'true') {
+          document.documentElement.setAttribute('data-dark-header', 'true');
+        }
+        if (localStorage.getItem('react-admin-color-weak') === 'true') {
+          document.documentElement.setAttribute('data-color-weak', 'true');
+        }
+        if (localStorage.getItem('react-admin-gray-mode') === 'true') {
+          document.documentElement.setAttribute('data-gray-mode', 'true');
+        }
       } catch {}
     </script>
     <title>Agent Admin Kit</title>

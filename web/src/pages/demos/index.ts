@@ -1,2 +1,9 @@
 export { AccessControlDemoPage } from './AccessControlDemoPage';
 export { ComponentsKitPage } from './ComponentsKitPage';
+export { KitChartsPage } from './KitChartsPage';
+export { KitDisplayPage } from './KitDisplayPage';
+export { KitFormsPage } from './KitFormsPage';
+export { KitInputsPage } from './KitInputsPage';
+export { KitOverlaysPage } from './KitOverlaysPage';
+export { KitTablePage } from './KitTablePage';
+export { KitUploadPage } from './KitUploadPage';

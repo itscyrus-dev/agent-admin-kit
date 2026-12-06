@@ -33,7 +33,7 @@ export interface CrudModalProps {
   submitDisabled?: boolean;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void | Promise<void>;
   size?: CrudModalSize;
-  /** Defaults to right-side slide-over 'drawer' (Vben Admin style). */
+  /** Defaults to right-side slide-over 'drawer'. */
   presentation?: CrudModalPresentation;
   className?: string;
   children: ReactNode;
@@ -128,9 +128,11 @@ export function CrudModal({
             noValidate
             className="flex min-h-0 flex-1 flex-col"
           >
-            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-4">
+              {children}
+            </div>
 
-            <DialogFooter className="m-0 rounded-b-xl border-t border-border/70 bg-muted/45 px-5 py-3.5">
+            <DialogFooter className="m-0 rounded-b-2xl border-t border-border/70 bg-popover px-5 py-3.5">
               {footerActions}
             </DialogFooter>
           </form>
@@ -144,7 +146,6 @@ export function CrudModal({
       <SheetContent
         side="right"
         showCloseButton={!submitting}
-        overlayClassName="bg-black/35 supports-backdrop-filter:backdrop-blur-[2px]"
         {...(description ? {} : { 'aria-describedby': undefined })}
         className={cn(
           'flex h-dvh flex-col gap-0 overflow-hidden rounded-none border-l border-border bg-popover p-0 shadow-2xl',
@@ -168,7 +169,7 @@ export function CrudModal({
           noValidate
           className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5 py-5">
             {children}
           </div>
 

@@ -23,7 +23,15 @@ import {
 } from '@/components/ui/sidebar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useI18n } from '@/i18n';
-import { NAV_GROUPS, NAV_ITEMS, type NavGroup } from '@/lib/navigation';
+import {
+  NAV_GROUPS,
+  NAV_ITEMS,
+  NAV_SUB_GROUPS,
+  type NavGroup,
+  type NavItemConfig,
+  type NavSubGroup,
+  type NavSubGroupConfig,
+} from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 
 interface SidebarNavProps {
@@ -42,20 +50,48 @@ export function SidebarNav({
   const navId = useId();
   const collapsed = !isMobile && state === 'collapsed';
 
-  // Default expanded: ['dashboard', 'system', 'demos']; track user-collapsed groups.
+  // Default expanded: ['dashboard', 'system', 'demos']; track user-collapsed groups & sub-groups.
   const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<NavGroup>>(
     () => new Set(),
   );
+  const [collapsedSubGroups, setCollapsedSubGroups] = useState<
+    ReadonlySet<NavSubGroup>
+  >(() => new Set());
+
+  type GroupEntry =
+    | { kind: 'item'; item: NavItemConfig }
+    | { kind: 'subGroup'; subGroup: NavSubGroupConfig; items: NavItemConfig[] };
 
   const visibleGroups = useMemo(
     () =>
-      NAV_GROUPS.map((group) => ({
-        ...group,
-        items: NAV_ITEMS.filter(
+      NAV_GROUPS.map((group) => {
+        const items = NAV_ITEMS.filter(
           (item) =>
             item.group === group.id && (!allowedViews || allowedViews.has(item.id)),
-        ),
-      })).filter((group) => group.items.length > 0),
+        );
+        const entries: GroupEntry[] = [];
+        const seenSubGroups = new Set<NavSubGroup>();
+        for (const item of items) {
+          if (!item.subGroup) {
+            entries.push({ kind: 'item', item });
+            continue;
+          }
+          if (seenSubGroups.has(item.subGroup)) continue;
+          seenSubGroups.add(item.subGroup);
+          const subGroupMeta = NAV_SUB_GROUPS.find((sg) => sg.id === item.subGroup);
+          if (!subGroupMeta) continue;
+          entries.push({
+            kind: 'subGroup',
+            subGroup: subGroupMeta,
+            items: items.filter((candidate) => candidate.subGroup === item.subGroup),
+          });
+        }
+        return {
+          ...group,
+          items,
+          entries,
+        };
+      }).filter((group) => group.items.length > 0),
     [allowedViews],
   );
 
@@ -73,6 +109,18 @@ export function SidebarNav({
         next.delete(groupId);
       } else {
         next.add(groupId);
+      }
+      return next;
+    });
+  };
+
+  const toggleSubGroup = (subGroupId: NavSubGroup) => {
+    setCollapsedSubGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(subGroupId)) {
+        next.delete(subGroupId);
+      } else {
+        next.add(subGroupId);
       }
       return next;
     });
@@ -226,39 +274,146 @@ export function SidebarNav({
                       >
                         <div className="overflow-hidden">
                           <ul className="mt-0.5 flex flex-col gap-0.5">
-                            {group.items.map((item) => {
-                              const Icon = item.icon;
-                              const isActive = activeView === item.id;
-                              const label = t(item.labelKey);
+                            {group.entries.map((entry) => {
+                              if (entry.kind === 'item') {
+                                const { item } = entry;
+                                const Icon = item.icon;
+                                const isActive = activeView === item.id;
+                                const label = t(item.labelKey);
+
+                                return (
+                                  <li key={item.id} className="min-w-0">
+                                    <SidebarMenuButton
+                                      type="button"
+                                      isActive={isActive}
+                                      aria-label={label}
+                                      aria-current={isActive ? 'page' : undefined}
+                                      onClick={() => handleNavigate(item.id)}
+                                      className={cn(
+                                        'group/nav-item touch-target h-9 w-full cursor-pointer gap-2.5 rounded-lg border-0 py-0 pr-3 pl-8 text-sm transition-[background-color,color] duration-150',
+                                        isActive
+                                          ? 'bg-[var(--selected-bg)] font-medium text-[var(--selected-foreground)] hover:bg-[var(--selected-bg)] hover:text-[var(--selected-foreground)]'
+                                          : 'font-normal text-sidebar-foreground hover:bg-muted hover:text-sidebar-foreground',
+                                      )}
+                                    >
+                                      <Icon
+                                        aria-hidden="true"
+                                        className={cn(
+                                          'size-4 shrink-0 transition-transform duration-250 ease-out group-hover/nav-item:scale-120 motion-reduce:transition-none motion-reduce:group-hover/nav-item:scale-100',
+                                          isActive
+                                            ? 'text-[var(--selected-foreground)]'
+                                            : 'text-sidebar-foreground',
+                                        )}
+                                      />
+                                      <span className="truncate whitespace-nowrap">
+                                        {label}
+                                      </span>
+                                    </SidebarMenuButton>
+                                  </li>
+                                );
+                              }
+
+                              const SubIcon = entry.subGroup.icon;
+                              const subLabel = t(entry.subGroup.labelKey);
+                              const isSubExpanded = !collapsedSubGroups.has(
+                                entry.subGroup.id,
+                              );
+                              const hasSubActive = entry.items.some(
+                                (item) => item.id === activeView,
+                              );
+                              const subPanelId = `${navId}-subgroup-${entry.subGroup.id}`;
 
                               return (
-                                <li key={item.id} className="min-w-0">
-                                  <SidebarMenuButton
+                                <li key={entry.subGroup.id} className="min-w-0">
+                                  <button
                                     type="button"
-                                    isActive={isActive}
-                                    aria-label={label}
-                                    aria-current={isActive ? 'page' : undefined}
-                                    onClick={() => handleNavigate(item.id)}
+                                    aria-expanded={isSubExpanded}
+                                    aria-controls={subPanelId}
+                                    onClick={() => toggleSubGroup(entry.subGroup.id)}
                                     className={cn(
-                                      'group/nav-item touch-target h-10 w-full cursor-pointer gap-2.5 rounded-lg border-0 py-0 pr-3 pl-8 text-sm transition-[background-color,color] duration-150',
-                                      isActive
-                                        ? 'bg-[var(--selected-bg)] font-medium text-[var(--selected-foreground)] hover:bg-[var(--selected-bg)] hover:text-[var(--selected-foreground)]'
-                                        : 'font-normal text-sidebar-foreground hover:bg-muted hover:text-sidebar-foreground',
+                                      'group/nav-item touch-target flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border-0 pr-3 pl-7 text-sm transition-[background-color,color] duration-150 focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none',
+                                      hasSubActive && !isSubExpanded
+                                        ? 'bg-[var(--selected-bg)] font-medium text-[var(--selected-foreground)]'
+                                        : hasSubActive
+                                          ? 'font-medium text-sidebar-foreground hover:bg-muted'
+                                          : 'font-normal text-sidebar-foreground/90 hover:bg-muted',
                                     )}
                                   >
-                                    <Icon
+                                    <SubIcon
                                       aria-hidden="true"
                                       className={cn(
-                                        'size-4 shrink-0 transition-transform duration-250 ease-out group-hover/nav-item:scale-120 motion-reduce:transition-none motion-reduce:group-hover/nav-item:scale-100',
-                                        isActive
+                                        'size-4 shrink-0',
+                                        hasSubActive && !isSubExpanded
                                           ? 'text-[var(--selected-foreground)]'
-                                          : 'text-sidebar-foreground',
+                                          : 'text-sidebar-foreground/80',
                                       )}
                                     />
-                                    <span className="truncate whitespace-nowrap">
-                                      {label}
+                                    <span className="min-w-0 flex-1 truncate text-left whitespace-nowrap">
+                                      {subLabel}
                                     </span>
-                                  </SidebarMenuButton>
+                                    <IconChevronDown
+                                      aria-hidden="true"
+                                      className={cn(
+                                        'size-3.5 shrink-0 text-sidebar-foreground/60 transition-transform duration-200 motion-reduce:transition-none',
+                                        isSubExpanded ? 'rotate-180' : 'rotate-0',
+                                      )}
+                                    />
+                                  </button>
+
+                                  <div
+                                    id={subPanelId}
+                                    inert={!isSubExpanded || undefined}
+                                    aria-hidden={!isSubExpanded || undefined}
+                                    className={cn(
+                                      'grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none',
+                                      isSubExpanded
+                                        ? 'grid-rows-[1fr] opacity-100'
+                                        : 'grid-rows-[0fr] opacity-0',
+                                    )}
+                                  >
+                                    <div className="overflow-hidden">
+                                      <ul className="mt-0.5 flex flex-col gap-0.5">
+                                        {entry.items.map((item) => {
+                                          const Icon = item.icon;
+                                          const isActive = activeView === item.id;
+                                          const label = t(item.labelKey);
+
+                                          return (
+                                            <li key={item.id} className="min-w-0">
+                                              <SidebarMenuButton
+                                                type="button"
+                                                isActive={isActive}
+                                                aria-label={label}
+                                                aria-current={
+                                                  isActive ? 'page' : undefined
+                                                }
+                                                onClick={() => handleNavigate(item.id)}
+                                                className={cn(
+                                                  'group/nav-item touch-target h-9 w-full cursor-pointer gap-2 rounded-lg border-0 py-0 pr-3 pl-12 text-[13px] transition-[background-color,color] duration-150',
+                                                  isActive
+                                                    ? 'bg-[var(--selected-bg)] font-medium text-[var(--selected-foreground)] hover:bg-[var(--selected-bg)] hover:text-[var(--selected-foreground)]'
+                                                    : 'font-normal text-sidebar-foreground/90 hover:bg-muted hover:text-sidebar-foreground',
+                                                )}
+                                              >
+                                                <Icon
+                                                  aria-hidden="true"
+                                                  className={cn(
+                                                    'size-3.5 shrink-0 transition-transform duration-250 ease-out group-hover/nav-item:scale-120 motion-reduce:transition-none motion-reduce:group-hover/nav-item:scale-100',
+                                                    isActive
+                                                      ? 'text-[var(--selected-foreground)]'
+                                                      : 'text-sidebar-foreground/80',
+                                                  )}
+                                                />
+                                                <span className="truncate whitespace-nowrap">
+                                                  {label}
+                                                </span>
+                                              </SidebarMenuButton>
+                                            </li>
+                                          );
+                                        })}
+                                      </ul>
+                                    </div>
+                                  </div>
                                 </li>
                               );
                             })}

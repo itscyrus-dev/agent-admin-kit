@@ -1,4 +1,4 @@
-import { IconChartBar } from '@tabler/icons-react';
+import { IconChartBar, IconSettings } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
 import { EnterReveal } from '@/components/common/MotionPrimitives';
 import { PasswordInput } from '@/components/common/PasswordInput';
@@ -16,7 +16,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
-import type { ThemeMode, ThemePaletteId, ThemePreference } from '@/hooks/useThemeMode';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import type { ThemePreference } from '@/hooks/useThemeMode';
 import { useI18n } from '@/i18n';
 import { HttpApiError } from '@/lib/http';
 import { cn } from '@/lib/utils';
@@ -26,12 +27,9 @@ import { ThemeSwitcher } from './ThemeSwitcher';
 
 interface LoginPageProps {
   defaultAccount: string;
-  theme: ThemeMode;
   themePreference: ThemePreference;
-  palette: ThemePaletteId;
   onCycleTheme: () => void;
-  onChangeThemePreference: (next: ThemePreference) => void;
-  onChangePalette: (next: ThemePaletteId) => void;
+  onOpenPreferences: () => void;
   onLogin: (payload: {
     username: string;
     password: string;
@@ -69,12 +67,9 @@ const DEMO_ACCOUNT_PRESETS: readonly DemoAccountPreset[] = [
 
 export function LoginPage({
   defaultAccount,
-  theme,
   themePreference,
-  palette,
   onCycleTheme,
-  onChangeThemePreference,
-  onChangePalette,
+  onOpenPreferences,
   onLogin,
 }: LoginPageProps) {
   const { t } = useI18n();
@@ -146,13 +141,29 @@ export function LoginPage({
       className="fixed inset-0 z-50 flex min-h-dvh w-full overflow-y-auto bg-background text-foreground"
     >
       <div className="fixed top-4 right-4 z-10 flex items-center gap-2">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="secondary"
+              size="icon"
+              data-slot="login-preferences-trigger"
+              aria-label={t('topbar.preferences')}
+              onClick={onOpenPreferences}
+              className="touch-target size-9 rounded-full border-0 bg-[var(--control-bg)] text-foreground/85 shadow-none hover:bg-[var(--control-bg-hover)] hover:text-foreground"
+            >
+              <IconSettings aria-hidden="true" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" sideOffset={6}>
+            {t('topbar.preferences')}
+          </TooltipContent>
+        </Tooltip>
+
         <ThemeSwitcher
-          theme={theme}
+          variant="floating"
           themePreference={themePreference}
-          palette={palette}
           onCycleTheme={onCycleTheme}
-          onChangeThemePreference={onChangeThemePreference}
-          onChangePalette={onChangePalette}
         />
 
         <LanguageSwitcher variant="floating" />

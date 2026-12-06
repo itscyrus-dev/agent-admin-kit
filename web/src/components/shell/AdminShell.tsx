@@ -43,6 +43,9 @@ const LazyLockScreenOverlay = lazy(() =>
 const LazyLoginPage = lazy(() =>
   import('./LoginPage').then((m) => ({ default: m.LoginPage })),
 );
+const LazyPreferencesDrawer = lazy(() =>
+  import('./PreferencesDrawer').then((m) => ({ default: m.PreferencesDrawer })),
+);
 
 interface AdminShellProps {
   activeView: DashboardView;
@@ -86,9 +89,23 @@ export function AdminShell({
     theme,
     themePreference,
     palette,
+    radius,
+    fontSize,
+    darkSidebar,
+    darkHeader,
+    colorWeak,
+    grayMode,
+    hasCustomPreferences,
     setThemePreference,
     cycleThemePreference,
     setPalette,
+    setRadius,
+    setFontSize,
+    setDarkSidebar,
+    setDarkHeader,
+    setColorWeak,
+    setGrayMode,
+    resetPreferences,
   } = useThemeMode();
   const { showToast, clearToasts } = useToast();
   const {
@@ -137,6 +154,13 @@ export function AdminShell({
   const [searchMounted, setSearchMounted] = useState(false);
   const [lockDialogOpen, setLockDialogOpen] = useState(false);
   const [lockMounted, setLockMounted] = useState(false);
+  const [preferencesOpen, setPreferencesOpen] = useState(false);
+  const [preferencesMounted, setPreferencesMounted] = useState(false);
+
+  const openPreferences = useCallback(() => {
+    setPreferencesMounted(true);
+    setPreferencesOpen(true);
+  }, []);
 
   const visibleTabs = useMemo(
     () => ensureTabOpen(openTabs, activeView),
@@ -308,17 +332,14 @@ export function AdminShell({
                 filters={filters}
                 isInitialLoading={isInitialLoading}
                 isRefreshing={isRefreshing}
-                theme={theme}
                 themePreference={themePreference}
-                palette={palette}
                 userName={userName}
                 userEmail={userEmail}
                 roleBadge={roleBadge}
                 onSelectView={handleSelectView}
                 onRefresh={onRefresh}
                 onCycleTheme={cycleThemePreference}
-                onChangeThemePreference={setThemePreference}
-                onChangePalette={setPalette}
+                onOpenPreferences={openPreferences}
                 onOpenSearch={openSearch}
                 onOpenLock={openLockDialog}
                 onSignOut={handleSignOut}
@@ -404,13 +425,38 @@ export function AdminShell({
           {signedOut && !isBootstrapping ? (
             <LazyLoginPage
               defaultAccount={rememberedAccount}
+              themePreference={themePreference}
+              onCycleTheme={cycleThemePreference}
+              onOpenPreferences={openPreferences}
+              onLogin={handleLogin}
+            />
+          ) : null}
+
+          {preferencesMounted ? (
+            <LazyPreferencesDrawer
+              open={preferencesOpen}
+              onOpenChange={setPreferencesOpen}
               theme={theme}
               themePreference={themePreference}
               palette={palette}
-              onCycleTheme={cycleThemePreference}
+              radius={radius}
+              fontSize={fontSize}
+              darkSidebar={darkSidebar}
+              darkHeader={darkHeader}
+              colorWeak={colorWeak}
+              grayMode={grayMode}
+              hasCustomPreferences={hasCustomPreferences}
               onChangeThemePreference={setThemePreference}
               onChangePalette={setPalette}
-              onLogin={handleLogin}
+              onChangeRadius={setRadius}
+              onChangeFontSize={setFontSize}
+              onChangeDarkSidebar={setDarkSidebar}
+              onChangeDarkHeader={setDarkHeader}
+              onChangeColorWeak={setColorWeak}
+              onChangeGrayMode={setGrayMode}
+              onResetPreferences={resetPreferences}
+              isMaximized={isMaximized}
+              onToggleMaximize={signedOut ? undefined : handleToggleMaximize}
             />
           ) : null}
         </Suspense>
