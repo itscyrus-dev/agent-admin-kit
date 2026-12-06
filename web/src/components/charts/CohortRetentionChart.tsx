@@ -121,7 +121,7 @@ export function CohortRetentionChart({ cohorts }: CohortRetentionChartProps) {
                   tickFormatter={(value: number) => formatInt(value)}
                 />
                 <ChartTooltip
-                  cursor={{ fill: 'var(--viz-cursor)', radius: 6 }}
+                  cursor={false}
                   content={
                     <ChartTooltipContent
                       indicator="dot"

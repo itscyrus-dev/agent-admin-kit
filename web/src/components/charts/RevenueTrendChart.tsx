@@ -173,7 +173,7 @@ export function RevenueTrendChart({
             tickFormatter={(value: number) => formatCompactCurrency(value)}
           />
           <ChartTooltip
-            cursor={{ fill: 'var(--viz-cursor)', radius: 6 }}
+            cursor={false}
             content={
               <ChartTooltipContent
                 indicator="dot"
