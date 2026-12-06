@@ -193,7 +193,10 @@ export function BarComparisonChart({
             <YAxis tickLine={false} axisLine={false} width={44} />
           </>
         )}
-        <ChartTooltip content={<ChartTooltipContent indicator="dot" />} />
+        <ChartTooltip
+          cursor={false}
+          content={<ChartTooltipContent indicator="dot" />}
+        />
         {showLegend ? <ChartLegend content={<ChartLegendContent />} /> : null}
         {series.map((item, index) => {
           const color = getSeriesColor(index, item.color);
