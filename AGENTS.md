@@ -144,21 +144,29 @@ Reuse `Button`, `Input`, `InputGroup`, `InputOTP`, `Select`, `Textarea`, `Checkb
   - Return **all business JSON** responses exclusively through `ok`, `created`, `paginated`, or `fail` (`server/lib/response.ts`) matching `ApiResponse<T>` (`shared/api.ts`).
   - Successful file downloads return the authenticated raw attachment. The public OpenAPI endpoint returns the OpenAPI document.
   - **NEVER** call `c.json(...)` or `<ctx>.json(...)` directly inside `server/routes/**/*.ts`.
+  - Group endpoints by their API prefix. Keep built-in `/api/v1/system/*` endpoints together in `server/routes/system.ts`.
+- **Business Services (`server/services/`)**:
+  - Routes handle HTTP input, authentication, endpoint permissions, audit context, and responses. Keep resource rules and operations that update several pieces of state in the resource's service.
+  - Services receive validated inputs and the authenticated actor when needed. They use the active repository transaction, never depend on a Hono context, and report expected business failures with `ServiceError`.
+  - Add rules for generated resources to their service in `server/services/`. The route registration in `server/generated/` passes that service to the shared CRUD routes.
 - **Auth & Casbin Guard Scope**:
-  - All protected business resource routes (`users.ts`, `roles.ts`, `menus.ts`, `departments.ts`, `dicts.ts`, `uploads.ts`, `dashboard.ts`) **MUST** enforce `jwtAuthMiddleware` (`server/middleware/auth.ts`) and per-endpoint `casbinGuard(obj, act)` (`server/middleware/casbin.ts`).
+  - All protected business resource routes in `system.ts`, `uploads.ts`, and `dashboard.ts` **MUST** enforce `jwtAuthMiddleware` (`server/middleware/auth.ts`) and per-endpoint `casbinGuard(obj, act)` (`server/middleware/casbin.ts`).
   - **Documented Real Exceptions**:
     - The readiness, liveness, and OpenAPI routes in `server/app.ts` are public.
     - `/api/v1/auth/login`, `/api/v1/auth/refresh`, and `/api/v1/auth/logout` in `server/routes/auth.ts` are public; `/api/v1/auth/me` enforces `jwtAuthMiddleware`.
-    - `/api/v1/rbac/policies` and `/api/v1/rbac/enforce` in `server/routes/rbac.ts` enforce `jwtAuthMiddleware` without `casbinGuard` because they power the Access Control Playground.
-- **Casbin Policy Synchronization**: Any route mutating roles, role permissions, or user role assignments/status **MUST** `await syncCasbinPolicies()` (`server/lib/casbin.ts`).
+  - `/api/v1/rbac/policies` and `/api/v1/rbac/enforce` require `jwtAuthMiddleware` and `system:rbac:inspect`. The policy snapshot and permission simulator expose data across roles.
+- **Casbin Policy Synchronization**: Any operation mutating roles, role permissions, or user role assignments/status **MUST** `await syncCasbinPolicies()` (`server/lib/casbin.ts`) within the service's repository transaction.
 - **Persistence & Migrations**:
   - Read and mutate state through `repository` (`server/store/repository.ts`), which commits PostgreSQL row changes before returning success and supports atomic local JSON storage for development.
+  - Put domain storage methods in the corresponding file under `server/store/`. Domain stores receive the active request state through the repository. First-run initialization lives in `server/store/seed.ts`, with fixtures in `server/store/seeds/`.
   - Never edit `server/db/migrations/001_initial_schema.sql`. Add schema changes only as incremental numbered SQL files (e.g., `server/db/migrations/002_<name>.sql`).
   - Mount new route modules in `server/app.ts` under `/api/v1/...`.
 
 ---
 
 ## 8. Code Quality & TypeScript Rules
+
+- Keep each TypeScript and SQL file in `server/` under 1000 lines. Split files along responsibility boundaries. `pnpm check:conventions` enforces the size limit.
 
 - **TypeScript (`tsconfig.json`)**: `strict: true`, `noUncheckedIndexedAccess: true`, `noUnusedLocals: true`, `noUnusedParameters: true`, `noFallthroughCasesInSwitch: true`.
 - **ESLint (`eslint.config.js`)**:

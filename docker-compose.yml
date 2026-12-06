@@ -35,7 +35,7 @@ services:
       PORT: 4000
       AUTO_MIGRATE: ${AUTO_MIGRATE:-1}
       DEMO_MODE: ${DEMO_MODE:-1}
-      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-react_admin}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-react_admin}}
       DATABASE_READ_URL: ${DATABASE_READ_URL:-}
       PG_READ_POOL_MAX: ${PG_READ_POOL_MAX:-5}
       JWT_SECRET: ${JWT_SECRET:-}

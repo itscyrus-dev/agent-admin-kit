@@ -2,7 +2,7 @@ import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
-import { APP_PREFERENCES } from './web/src/lib/appPreferences';
+import { APP_PREFERENCES } from './web/src/lib/appPreferences.ts';
 
 const ROOT_DIR = import.meta.dirname;
 const WEB_DIR = path.resolve(ROOT_DIR, './web');

@@ -32,11 +32,13 @@ test('scaffolds a resource and refuses conflicts with built-in or generated rout
   try {
     await mkdir(join(root, 'shared'));
     await mkdir(join(root, 'server', 'generated'), { recursive: true });
+    await mkdir(join(root, 'server', 'routes'), { recursive: true });
     await mkdir(join(root, 'server', 'db', 'migrations'), { recursive: true });
     for (const file of [
       'shared/generated-permissions.ts',
       'server/generated/crud.ts',
       'server/app.ts',
+      'server/routes/system.ts',
     ]) {
       await writeFile(join(root, file), await readFile(file, 'utf8'));
     }
@@ -44,9 +46,14 @@ test('scaffolds a resource and refuses conflicts with built-in or generated rout
     await assert.rejects(makeCrud(root, '../items'), /kebab-case/);
     await assert.rejects(makeCrud(root, 'items\n'), /kebab-case/);
     await assert.rejects(makeCrud(root, 'users'), /already registered/);
+    await assert.rejects(makeCrud(root, 'audit-logs'), /already registered/);
+    assert.ok(
+      (await makeCrud(root, 'export', true)).includes('server/services/export.ts'),
+    );
 
     const paths = await makeCrud(root, 'order-items', true);
     assert.ok(paths.includes('server/db/migrations/003_crud_order_items.sql'));
+    assert.ok(paths.includes('server/services/order-items.ts'));
     await assert.rejects(readFile(join(root, 'shared/generated/order-items.ts')), {
       code: 'ENOENT',
     });
@@ -54,6 +61,14 @@ test('scaffolds a resource and refuses conflicts with built-in or generated rout
     assert.match(
       await readFile(join(root, 'server/generated/crud.ts'), 'utf8'),
       /crud_order_items/,
+    );
+    assert.match(
+      await readFile(join(root, 'server/generated/order-items.ts'), 'utf8'),
+      /createCrudResource\(\s*['"]order-items['"],\s*createSchema,\s*service,?\s*\)/,
+    );
+    assert.match(
+      await readFile(join(root, 'server/services/order-items.ts'), 'utf8'),
+      /createCrudService\(['"]order-items['"]\)/,
     );
     assert.match(
       await readFile(join(root, 'shared/generated-permissions.ts'), 'utf8'),

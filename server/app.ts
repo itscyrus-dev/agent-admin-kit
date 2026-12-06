@@ -16,17 +16,24 @@ import { recordAuditFailure, recordAuditSuccess } from '@server/middleware/audit
 import { loginRateLimit } from '@server/middleware/loginRateLimit';
 import { repository } from '@server/store/repository';
 import { fail, ok } from '@server/lib/response';
-import { auditRoutes } from '@server/routes/audit';
 import { authRoutes } from '@server/routes/auth';
 import { dashboardRoutes } from '@server/routes/dashboard';
-import { departmentsRoutes } from '@server/routes/departments';
-import { dictsRoutes } from '@server/routes/dicts';
-import { menusRoutes } from '@server/routes/menus';
 import { rbacRoutes } from '@server/routes/rbac';
-import { rolesRoutes } from '@server/routes/roles';
+import { systemRoutes } from '@server/routes/system';
 import { uploadsRoutes } from '@server/routes/uploads';
-import { usersRoutes } from '@server/routes/users';
+import { ServiceError } from '@server/services/error';
 import type { AppEnv } from '@server/types';
+
+const serviceErrorStatuses = {
+  BAD_REQUEST: 400,
+  UNAUTHORIZED: 401,
+  TOKEN_EXPIRED: 401,
+  FORBIDDEN: 403,
+  NOT_FOUND: 404,
+  CONFLICT: 409,
+  PAYLOAD_TOO_LARGE: 413,
+  UNSUPPORTED_MEDIA_TYPE: 415,
+} as const satisfies Record<ServiceError['code'], ContentfulStatusCode>;
 
 function mapHttpStatusToErrorCode(status: number): {
   code: ErrorCodeValue;
@@ -165,6 +172,7 @@ app.use('/api/v1/*', async (c, next) => {
   } catch (error) {
     let status = 500;
     if (error instanceof HTTPException) status = error.status;
+    else if (error instanceof ServiceError) status = serviceErrorStatuses[error.code];
     else if (error instanceof SyntaxError) status = 400;
     else if (isDatabaseConflict(error)) status = 409;
     await recordAuditFailure(c, status);
@@ -174,12 +182,7 @@ app.use('/api/v1/*', async (c, next) => {
 });
 
 app.route('/api/v1/auth', authRoutes);
-app.route('/api/v1/system/audit-logs', auditRoutes);
-app.route('/api/v1/system/users', usersRoutes);
-app.route('/api/v1/system/roles', rolesRoutes);
-app.route('/api/v1/system/menus', menusRoutes);
-app.route('/api/v1/system/departments', departmentsRoutes);
-app.route('/api/v1/system/dicts', dictsRoutes);
+app.route('/api/v1/system', systemRoutes);
 app.route('/api/v1/rbac', rbacRoutes);
 app.route('/api/v1/uploads', uploadsRoutes);
 app.route('/api/v1/dashboard', dashboardRoutes);
@@ -199,6 +202,16 @@ app.notFound((c) => {
 });
 
 app.onError((err, c) => {
+  if (err instanceof ServiceError) {
+    return fail(
+      c,
+      serviceErrorStatuses[err.code],
+      ErrorCode[err.code],
+      err.message,
+      err.code,
+    );
+  }
+
   if (err instanceof HTTPException) {
     const status = err.status as ContentfulStatusCode;
     const mapped = mapHttpStatusToErrorCode(err.status);

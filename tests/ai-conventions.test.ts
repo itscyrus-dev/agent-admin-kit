@@ -423,6 +423,28 @@ describe('checkAiConventions — styling, icons & frontend API rules', () => {
 });
 
 describe('checkAiConventions — boundaries, type safety, server envelopes & i18n', () => {
+  it('flags server TypeScript and SQL files at 1000 lines', () => {
+    const result = runFixtureCheck(
+      {
+        'server/store/too-large.ts': '// fixture\n'.repeat(1000),
+        'server/db/migrations/999_too_large.sql': '-- fixture\r\n'.repeat(1000),
+        'server/store/at-limit.ts': '// fixture\n'.repeat(999),
+      },
+      { skipSpecIntegrity: true },
+    );
+    assertRuleTriggered(result, 'server-file-line-count', 'server/store/too-large.ts');
+    assertRuleTriggered(
+      result,
+      'server-file-line-count',
+      'server/db/migrations/999_too_large.sql',
+    );
+    assert.equal(
+      result.violations.filter((entry) => entry.rule === 'server-file-line-count')
+        .length,
+      2,
+    );
+  });
+
   it('flags cross-layer imports across web/, server/, and shared/', () => {
     const result = runFixtureCheck(
       {

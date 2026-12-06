@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { test } from 'node:test';
 import { Pool } from 'pg';
+import { BROWSER_AUTH_HEADER, BROWSER_AUTH_MODE } from '@shared/auth';
 import { app } from '@server/app';
 import { closePool } from '@server/db/pool';
 
@@ -92,6 +93,12 @@ test(
       const initialUsers = await database.query(`SELECT username FROM ${schema}.users`);
       assert.deepEqual(initialUsers.rows, [{ username: 'test-owner' }]);
 
+      // An exhausted budget left by an older API must not block unrelated accounts.
+      await database.query(
+        `INSERT INTO ${schema}.auth_login_limits (bucket, window_start, attempts)
+         VALUES ('global', $1, 120)`,
+        [Math.floor(Date.now() / 60_000) * 60_000],
+      );
       const login = await app.request('/api/v1/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -112,6 +119,14 @@ test(
     )`);
       await database.query(`INSERT INTO ${schema}.extension_records
       SELECT 1, id FROM ${schema}.users WHERE username = 'test-owner'`);
+
+      // Existing databases can have migration 002 recorded without the revision objects.
+      await database.query(`
+        DROP FUNCTION ${schema}.advance_app_store_revision() CASCADE;
+        DROP TABLE ${schema}.app_store_revision;
+        DELETE FROM ${schema}.schema_migrations WHERE version = '004';
+      `);
+      assert.equal(await inAnotherProcess('/api/v1/health', 'GET', {}), 200);
 
       const createDepartment = (code: string, name = code) =>
         app.request('/api/v1/system/departments', {
@@ -167,6 +182,60 @@ test(
         200,
       );
 
+      const createdRole = await app.request('/api/v1/system/roles', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          code: 'audit-role-rollback',
+          name: 'Audit role rollback',
+        }),
+      });
+      assert.equal(createdRole.status, 201);
+      const { data: role }: { data: { id: string } } = await createdRole.json();
+      const assigned = await app.request(`/api/v1/system/users/${data.user.id}`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ roleIds: ['role-super', role.id] }),
+      });
+      assert.equal(assigned.status, 200);
+
+      const readRoleState = async () => {
+        const result = await database.query<{ roleExists: boolean; roleIds: string[] }>(
+          `SELECT EXISTS (SELECT 1 FROM ${schema}.roles WHERE id = $1) AS "roleExists",
+            role_ids AS "roleIds"
+           FROM ${schema}.users WHERE username = 'test-owner'`,
+          [role.id],
+        );
+        return result.rows[0];
+      };
+      const deleteRole = () =>
+        app.request(`/api/v1/system/roles/${role.id}`, { method: 'DELETE', headers });
+
+      await database.query(`ALTER TABLE ${schema}.admin_audit_logs
+        ADD CONSTRAINT audit_test_reject_role_delete CHECK (action <> 'role.delete' OR outcome <> 'succeeded')`);
+      assert.equal((await deleteRole()).status, 500);
+      assert.deepEqual(await readRoleState(), {
+        roleExists: true,
+        roleIds: ['role-super', role.id],
+      });
+
+      await database.query(`ALTER TABLE ${schema}.admin_audit_logs
+        DROP CONSTRAINT audit_test_reject_role_delete`);
+      assert.equal((await deleteRole()).status, 200);
+      assert.deepEqual(await readRoleState(), {
+        roleExists: false,
+        roleIds: ['role-super'],
+      });
+      const roleAudit = await database.query(
+        `SELECT outcome, status_code FROM ${schema}.admin_audit_logs
+         WHERE action = 'role.delete' AND target_id = $1 ORDER BY outcome`,
+        [role.id],
+      );
+      assert.deepEqual(roleAudit.rows, [
+        { outcome: 'failed', status_code: 500 },
+        { outcome: 'succeeded', status_code: 200 },
+      ]);
+
       await database.query(`ALTER TABLE ${schema}.admin_audit_logs
         ADD CONSTRAINT audit_test_force_rollback CHECK (action <> 'user.create' OR outcome <> 'succeeded')`);
       const rejectedAudit = await app.request('/api/v1/system/users', {
@@ -206,6 +275,54 @@ test(
         0,
       );
       assert.equal(await inAnotherProcess('/api/v1/auth/me', 'GET', headers), 401);
+
+      const browserLogin = await app.request(
+        'https://admin.example/api/v1/auth/login',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            [BROWSER_AUTH_HEADER]: BROWSER_AUTH_MODE,
+            'Sec-Fetch-Site': 'same-origin',
+          },
+          body: JSON.stringify({
+            username: 'test-owner',
+            password: process.env.BOOTSTRAP_ADMIN_PASSWORD,
+          }),
+        },
+      );
+      assert.equal(browserLogin.status, 200);
+      const cookie = browserLogin.headers.get('Set-Cookie') ?? '';
+      assert.match(cookie, /^__Secure-agent-admin-refresh=/);
+      assert.match(cookie, /; Secure\b/);
+      assert.match(cookie, /; HttpOnly\b/);
+      assert.equal(
+        Object.hasOwn((await browserLogin.json()).data, 'refreshToken'),
+        false,
+      );
+
+      const now = Date.now;
+      const windowStart = Math.floor(now() / 60_000) * 60_000;
+      const username = 'throttle-test-account';
+      const account = createHash('sha256').update(username).digest('hex');
+      await database.query(
+        `INSERT INTO ${schema}.auth_login_limits (bucket, window_start, attempts)
+         VALUES ($1, $2, 9)`,
+        [account, windowStart],
+      );
+      Date.now = () => windowStart + 1000;
+      try {
+        const attempt = () =>
+          app.request('/api/v1/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password: 'unused-test-password' }),
+          });
+        const results = await Promise.all([attempt(), attempt()]);
+        assert.deepEqual(results.map((result) => result.status).sort(), [401, 429]);
+      } finally {
+        Date.now = now;
+      }
     } finally {
       await closePool();
       process.env = originalEnv;

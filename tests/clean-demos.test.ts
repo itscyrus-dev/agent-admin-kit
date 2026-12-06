@@ -188,12 +188,12 @@ describe('cleanDemos end-to-end on isolated repository copy', () => {
       }
 
       // Upload button permissions re-parented cleanly under menu-dir-system
-      const repoSource = fs.readFileSync(
-        path.join(tempDir, 'server/store/repository.ts'),
+      const seedSource = fs.readFileSync(
+        path.join(tempDir, 'server/store/seeds/menus.ts'),
         'utf8',
       );
-      assert.equal(repoSource.includes("parentId: 'menu-components'"), false);
-      assert.equal(repoSource.includes("id: 'btn-upload-read'"), true);
+      assert.equal(seedSource.includes("parentId: 'menu-components'"), false);
+      assert.equal(seedSource.includes("id: 'btn-upload-read'"), true);
 
       // Rebranding applied
       assert.match(

@@ -47,16 +47,21 @@ export async function makeCrud(
     throw error;
   });
   try {
-    const path = `/api/v1/system/${resource}`;
-    const [permissions, routes, app, migrations] = await Promise.all([
+    const systemPath = `/${resource}`;
+    const path = `/api/v1/system${systemPath}`;
+    const [permissions, routes, app, systemRoutes, migrations] = await Promise.all([
       readFile(join(root, permissionRegistry), 'utf8'),
       readFile(join(root, routeRegistry), 'utf8'),
       readFile(join(root, 'server/app.ts'), 'utf8'),
+      readFile(join(root, 'server/routes/system.ts'), 'utf8'),
       readdir(join(root, migrationDirectory)),
     ]);
     const grant = `system:${resource}:read`;
     if (
       [`'${path}'`, JSON.stringify(path)].some((literal) => app.includes(literal)) ||
+      [`'${systemPath}'`, JSON.stringify(systemPath)].some((literal) =>
+        systemRoutes.includes(`.route(${literal},`),
+      ) ||
       [`'${grant}'`, JSON.stringify(grant)].some((literal) =>
         permissions.includes(literal),
       )
@@ -83,11 +88,20 @@ export type UpdateInput = Partial<CreateInput>;
 `,
       },
       {
+        name: `server/services/${resource}.ts`,
+        content: `import { createCrudService } from '@server/services/crud';
+
+// Add resource-specific rules here by extending the default operations.
+export const service = createCrudService('${resource}');
+`,
+      },
+      {
         name: `server/generated/${resource}.ts`,
         content: `import { createSchema } from '@shared/generated/${resource}';
 import { createCrudResource } from '@server/routes/crud';
+import { service } from '@server/services/${resource}';
 
-export const ${variable} = createCrudResource('${resource}', createSchema);
+export const ${variable} = createCrudResource('${resource}', createSchema, service);
 `,
       },
       {
