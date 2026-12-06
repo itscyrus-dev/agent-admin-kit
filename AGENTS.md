@@ -18,13 +18,13 @@
 
 Path aliases are defined in `tsconfig.json` and `vite.config.ts`:
 
-| Directory  | Alias       | Allowed Imports                                | Forbidden Imports                     | Purpose                                                                                                                         |
-| :--------- | :---------- | :--------------------------------------------- | :------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------ |
-| `shared/`  | `@shared/*` | `@shared/*`, external pure libs (`zod`)        | `web/`, `@/*`, `server/`, `@server/*` | Pure TypeScript types, constants, Zod schemas (`api.ts`, `auth.ts`, `dashboard.ts`, `rbac.ts`, `upload.ts`, barrel `index.ts`). |
-| `web/src/` | `@/*`       | `@/*`, `@shared/*`, frontend deps              | `server/`, `@server/*`                | React 19 UI, shell, pages, kit primitives, auth/i18n contexts, API clients.                                                     |
-| `server/`  | `@server/*` | `@server/*`, `@shared/*`, Node/Hono deps       | `web/`, `@/*`                         | Hono app (`server/app.ts`), bootstrap (`server/index.ts`), middleware, routes, Casbin, PG pool/migrations, repository.          |
-| `scripts/` | —           | Node built-ins, `typescript`, repo tooling     | Never imported by `web/` or `server/` | Automated convention & quality gate CLI (`scripts/check-ai-conventions.ts`).                                                    |
-| `tests/`   | —           | `node:test`, `node:assert/strict`, `scripts/*` | Never imported by `web/` or `server/` | Automated convention & structural tests (`tests/ai-conventions.test.ts`).                                                       |
+| Directory  | Alias       | Allowed Imports                                                                        | Forbidden Imports                     | Purpose                                                                                                                         |
+| :--------- | :---------- | :------------------------------------------------------------------------------------- | :------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------ |
+| `shared/`  | `@shared/*` | `@shared/*`, external pure libs (`zod`)                                                | `web/`, `@/*`, `server/`, `@server/*` | Pure TypeScript types, constants, Zod schemas (`api.ts`, `auth.ts`, `dashboard.ts`, `rbac.ts`, `upload.ts`, barrel `index.ts`). |
+| `web/src/` | `@/*`       | `@/*`, `@shared/*`, frontend deps                                                      | `server/`, `@server/*`                | React 19 UI, shell, pages, kit primitives, auth/i18n contexts, API clients.                                                     |
+| `server/`  | `@server/*` | `@server/*`, `@shared/*`, Node/Hono deps                                               | `web/`, `@/*`                         | Hono app (`server/app.ts`), bootstrap (`server/index.ts`), middleware, routes, Casbin, PG pool/migrations, repository.          |
+| `scripts/` | —           | Node built-ins, `typescript`, repo tooling                                             | Never imported by `web/` or `server/` | Automated convention & quality gate CLI (`scripts/check-ai-conventions.ts`).                                                    |
+| `tests/`   | —           | `node:test`, `node:assert/strict`, tooling and the application entry points under test | Never imported by `web/` or `server/` | Automated convention & structural tests (`tests/ai-conventions.test.ts`).                                                       |
 
 Cross-layer imports (`web/src` importing `@server/*`, `server` importing `@/*`, or `shared` importing either) fail `pnpm check:conventions`.
 
@@ -137,17 +137,18 @@ Reuse `Button`, `Input`, `InputGroup`, `InputOTP`, `Select`, `Textarea`, `Checkb
 - **Hono Route Structure (`server/routes/`)**:
   - Instantiate routes with `new Hono<AppEnv>()` (`server/types.ts`).
   - Validate JSON bodies and query params with `zValidator('json' | 'query', schema, zodErrorHook)` (`@hono/zod-validator`) using schemas from `@shared/*` and `zodErrorHook` from `@server/lib/response`.
-  - Return **all** responses exclusively through `ok`, `created`, `paginated`, or `fail` (`server/lib/response.ts`) matching `ApiResponse<T>` (`shared/api.ts`).
+  - Return **all business JSON** responses exclusively through `ok`, `created`, `paginated`, or `fail` (`server/lib/response.ts`) matching `ApiResponse<T>` (`shared/api.ts`).
+  - Successful file downloads return the authenticated raw attachment. The public OpenAPI endpoint returns the OpenAPI document.
   - **NEVER** call `c.json(...)` or `<ctx>.json(...)` directly inside `server/routes/**/*.ts`.
 - **Auth & Casbin Guard Scope**:
   - All protected business resource routes (`users.ts`, `roles.ts`, `menus.ts`, `departments.ts`, `dicts.ts`, `uploads.ts`, `dashboard.ts`) **MUST** enforce `jwtAuthMiddleware` (`server/middleware/auth.ts`) and per-endpoint `casbinGuard(obj, act)` (`server/middleware/casbin.ts`).
   - **Documented Real Exceptions**:
-    - `GET /api/v1/health` in `server/app.ts` is public.
+    - The readiness, liveness, and OpenAPI routes in `server/app.ts` are public.
     - `/api/v1/auth/login`, `/api/v1/auth/refresh`, and `/api/v1/auth/logout` in `server/routes/auth.ts` are public; `/api/v1/auth/me` enforces `jwtAuthMiddleware`.
     - `/api/v1/rbac/policies` and `/api/v1/rbac/enforce` in `server/routes/rbac.ts` enforce `jwtAuthMiddleware` without `casbinGuard` because they power the Access Control Playground.
 - **Casbin Policy Synchronization**: Any route mutating roles, role permissions, or user role assignments/status **MUST** `await syncCasbinPolicies()` (`server/lib/casbin.ts`).
 - **Persistence & Migrations**:
-  - Read and mutate state through `repository` (`server/store/repository.ts`), which supports both PostgreSQL write-through and `data/store.json` fallback.
+  - Read and mutate state through `repository` (`server/store/repository.ts`), which commits PostgreSQL row changes before returning success and supports atomic local JSON storage for development.
   - Never edit `server/db/migrations/001_initial_schema.sql`. Add schema changes only as incremental numbered SQL files (e.g., `server/db/migrations/002_<name>.sql`).
   - Mount new route modules in `server/app.ts` under `/api/v1/...`.
 

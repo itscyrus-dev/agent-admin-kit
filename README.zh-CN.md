@@ -20,16 +20,40 @@
 </p>
 
 <p>
+  <a href="#如何交给-ai-使用">如何交给 AI 使用</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="#常用脚本与开发检查">开发检查</a> ·
   <a href="AGENTS.md">AI 规范文档</a> ·
-  <a href="#restful-api-接口契约">接口契约</a> ·
-  <a href="#自动发版与变更日志">自动发版</a>
+  <a href="docs/COMPONENT_KIT.md">组件手册</a> ·
+  <a href="#restful-api-接口契约">接口契约</a>
 </p>
 
 </div>
 
 专为「无需人工手写代码、交由 AI Agent 协作交付」设计：让不同大模型在扩展页面、接口与权限时保持视觉统一、边界清晰、代码质量可控，避免页面样式错乱或架构退化。
+
+## 如何交给 AI 使用
+
+无需自己通读全部代码或手动配置环境。支持 **Claude Code、Cursor、Antigravity、Codex、GitHub Copilot** 等主流 AI 编程工具，只需 3 步：
+
+1. **打开 AI 编程工具**（直接在空目录打开，或先克隆本仓库后在项目目录打开）。
+2. **复制下面整段提示词发给 AI**，把最后一行替换成你想开发的业务需求即可。
+3. **等待 AI 自动完成**：拉取并初始化环境、按规范完成全栈编码、通过 `pnpm check && pnpm build` 门禁检查并启动预览。
+
+> 点击右上角直接复制整段丢给 AI：
+
+```text
+请使用开源全栈后台模板 https://github.com/itscyrus-dev/agent-admin-kit 帮我开发管理后台项目：
+
+1. 如果当前目录还没有该项目代码，请先克隆仓库并执行 pnpm install 安装依赖；如果已经在项目目录中，请先检查依赖和本地环境是否就绪。
+2. 编写任何代码前，必须先完整阅读仓库根目录的 AGENTS.md 和 docs/COMPONENT_KIT.md，严格遵守其中的目录边界（shared / server / web）、语义化设计 Token、组件复用规范（优先使用 @/components/kit 与 @/components/ui）、Casbin RBAC 权限控制与中英文 i18n 一致性要求。
+3. 严禁写死颜色值或 Tailwind 原色类、严禁使用原生 table/select/textarea/alert/confirm、严禁引入 lucide-react 或绕过 web/src/lib/http.ts 直接调用 fetch。
+4. 新增或修改业务模块时，按「shared 共享契约 -> server 路由、Casbin 权限与数据库迁移 -> web 接口服务与中英文 i18n -> 页面组件与侧边栏路由挂载」的顺序交付完整全栈闭环。
+5. 每次完成改动后，必须执行 pnpm check && pnpm build，确保类型检查、ESLint、代码格式、架构规范门禁与测试全部通过，然后启动服务供我预览。
+
+请先确认项目环境已就绪，然后严格按以上规范帮我实现以下需求：
+[在这里写你的业务需求，例如：新增一个带筛选、服务端分页、CSV 导出、新建/编辑抽屉和权限控制的「订单管理」全栈模块]
+```
 
 ## 面向 AI Agent 的工程体系
 
@@ -54,7 +78,7 @@
   - **数据字典**：主从分栏枚举类型与标签化字典项管理。
 - **高复用公共组件套件（`web/src/components/kit/`，详见 [`docs/COMPONENT_KIT.md`](docs/COMPONENT_KIT.md)）**：
   - `SchemaForm`、`KeyValueEditor`（声明式类型安全表单与动态键值编辑器）
-  - `DataTable`、`DataTablePagination`、`DataTableColumnSettings`（基于 TanStack Table v9，支持排序、列显隐/固定/拖拽排序与内部固定视口滚动）
+  - `DataTable`、`DataTablePagination`、`DataTableColumnSettings`（基于 shadcn/ui Data Table，支持排序、列显隐/固定/拖拽排序与内部固定视口滚动）
   - `CrudSearchForm`、`CrudSearchSelect`（超过单行自动出现展开/收起的搜索表单栏）
   - `ActionGroup`（内置 Casbin 权限校验、确认弹窗与超出自动折叠下拉的行操作组）
   - `CrudModal`、`ConfirmDialog`、`Popconfirm`（支持 Drawer / Dialog 形态、加载态与关闭保护）
@@ -71,7 +95,7 @@
 | 层级                  | 技术选型                                                                                                                                                                                                                           |
 | :-------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 前端（`web/`）        | [React 19](https://react.dev/) · [Vite 8](https://vite.dev/) · [Tailwind CSS v4](https://tailwindcss.com/) · [shadcn/ui](https://ui.shadcn.com/) · [Radix UI](https://www.radix-ui.com/) · [Tabler Icons](https://tabler.io/icons) |
-| 表格与图表            | [TanStack Table v9](https://tanstack.com/table) · [Recharts 3](https://recharts.org/) · [Motion](https://motion.dev/)                                                                                                              |
+| 表格与图表            | [shadcn/ui Data Table](https://ui.shadcn.com/docs/components/data-table) · [shadcn/ui Charts](https://ui.shadcn.com/charts) · [Motion](https://motion.dev/)                                                                        |
 | 后端（`server/`）     | [HonoJS 4](https://hono.dev/) · `@hono/node-server` · `hono/jwt` · `@hono/zod-validator` · [PostgreSQL (`pg`)](https://www.postgresql.org/)                                                                                        |
 | 容器化部署            | [Docker Compose](https://docs.docker.com/compose/)（`postgres:17-alpine` + Node 22 API + Nginx 1.27 SPA 反向代理）                                                                                                                 |
 | 权限引擎              | [Casbin](https://casbin.org/)（RBAC 模型 + `keyMatch2`）                                                                                                                                                                           |
@@ -100,7 +124,7 @@ pnpm dev
 
 ### 一键 Docker 启动（PostgreSQL + API + Web）
 
-一条命令拉起完整生产化栈（PostgreSQL 17、自动 SQL 迁移与种子初始化、Hono API 与 Nginx 前端代理）：
+启动包含 PostgreSQL 17、自动迁移、演示数据、Hono API 和 Vite 前端的开发环境。
 
 ```bash
 docker compose up -d --build
@@ -108,31 +132,50 @@ docker compose up -d --build
 pnpm docker:up
 ```
 
-- **Web 应用（Nginx + `/api` 代理）**：`http://127.0.0.1:8080`
+- **Web 应用（Vite + `/api` 代理）**：`http://127.0.0.1:8080`
 - **Hono API 健康检查**：`http://127.0.0.1:4000/api/v1/health`
 - **PostgreSQL 17**：`postgresql://postgres:postgres@127.0.0.1:5432/react_admin`
 
 停止容器：`pnpm docker:down`（如需清空数据库卷请执行 `docker compose down -v`）。
 
+### 生产部署
+
+设置以下环境变量后，运行 `docker compose -f docker-compose.prod.yml up -d --build`。
+
+| 变量                                                | 用途                                                                                          |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `POSTGRES_PASSWORD`                                 | Compose 内置 PostgreSQL 的独立密码。                                                          |
+| `DATABASE_URL`                                      | 数据库连接地址。使用内置 PostgreSQL 时，主机和端口为 `postgres:5432`，账号密码需要 URL 编码。 |
+| `JWT_SECRET`                                        | 至少 32 字符的随机签名密钥，可用 `openssl rand -hex 32` 生成。                                |
+| `BOOTSTRAP_ADMIN_EMAIL`、`BOOTSTRAP_ADMIN_PASSWORD` | 初始化管理员的邮箱和至少 16 字符的密码。初始化成功后移除这两个变量。                          |
+| `BOOTSTRAP_ADMIN_USERNAME`                          | 初始管理员用户名，默认 `owner`。                                                              |
+| `CORS_ORIGINS`                                      | API 单独运行时可配置，填逗号分隔的跨域浏览器来源。                                            |
+
+生产环境经 Nginx 发布 Web 和 API，默认端口为 `WEB_PORT=8080`。在入口代理配置 HTTPS。API 与 PostgreSQL 通过 Compose 内网通信。服务启动前会校验 JWT 密钥和数据库配置。
+
+升级时，仍使用原始演示密码的种子账号会被停用。如果现有部署缺少已设置独立密码的超级管理员，升级前请配置初始管理员。旧 JWT 需要重新登录。旧上传记录保留元数据，之前未保存的文件正文需要重新上传。
+
 ### 数据库迁移（`server/db/migrations/`）
 
 版本化 SQL 迁移位于 [`server/db/migrations/`](server/db/migrations/)，由 `schema_migrations` 表追踪执行记录：
 
-- 当配置 `DATABASE_URL` 时（包含 Docker 环境），服务启动会自动在事务中执行待迁移脚本（`AUTO_MIGRATE=1`），并在空库时幂等写入演示用户、角色、菜单、部门、字典、上传记录与 `casbin_rule`。
+- 当配置 `DATABASE_URL` 时（包含 Docker 环境），服务启动会自动在事务中执行待迁移脚本（`AUTO_MIGRATE=1`），并初始化角色、菜单及管理员。开发演示模式会额外写入示例账号和内容。
 - 手动执行迁移：
 
 ```bash
 DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/react_admin pnpm db:migrate
 ```
 
-- 本地开发未配置 `DATABASE_URL` 时，后端自动回退至本地 JSON 持久化（`data/store.json`），零依赖即可运行。
+- 本地开发未配置 `DATABASE_URL` 时，后端使用原子写入的本地 JSON（`data/store.json`）。该模式适用于单个本地 API 进程。写入失败会返回错误，损坏的文件会被保留以便恢复。
 
 ### 内置演示账号
 
+开发命令为新库启用演示数据。可以设置 `DEMO_MODE=0` 并初始化自己的管理员。
+
 | 账号     | 密码     | Casbin 角色   | 权限范围                                                                      |
 | :------- | :------- | :------------ | :---------------------------------------------------------------------------- |
-| `super`  | `123456` | `role:super`  | 超级管理员（全部 29 项权限，通配放行）                                        |
-| `admin`  | `123456` | `role:admin`  | 运营管理员（可新增/编辑用户、部门、字典、上传；角色与菜单只读；无删除权限）   |
+| `super`  | `123456` | `role:super`  | 超级管理员（完整权限）                                                        |
+| `admin`  | `123456` | `role:admin`  | 按授权管理访客账号、部门、字典和上传记录                                      |
 | `viewer` | `123456` | `role:viewer` | 只读访客（可查看概览、分析、用户、部门、字典、组件与权限演示；角色/菜单 403） |
 
 ## 常用脚本与开发检查
@@ -140,9 +183,9 @@ DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/react_admin pnpm db:m
 | 命令                     | 说明                                                                                 |
 | :----------------------- | :----------------------------------------------------------------------------------- |
 | `pnpm dev`               | 并行启动 Hono API（`:4000`）与 Vite 前端（`:5173`）                                  |
-| `pnpm dev:api`           | 监听模式启动后端服务（`tsx watch server/index.ts`）                                  |
+| `pnpm dev:api`           | 监听模式启动后端服务（使用开发配置）                                                 |
 | `pnpm dev:web`           | 启动 Vite 前端开发服务（`web/`）                                                     |
-| `pnpm start:api`         | 单次启动 Hono 后端服务（`tsx server/index.ts`）                                      |
+| `pnpm start:api`         | 单次启动 Hono 后端服务（使用生产配置）                                               |
 | `pnpm db:migrate`        | 执行 `server/db/migrations/` 中尚未应用的 PostgreSQL 迁移                            |
 | `pnpm docker:up`         | 构建并启动 PostgreSQL、API 与 Web 容器                                               |
 | `pnpm docker:down`       | 停止并移除 Docker Compose 容器                                                       |
@@ -161,7 +204,7 @@ DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/react_admin pnpm db:m
 
 ## RESTful API 接口契约
 
-所有后端接口均挂载于 `/api/v1`，并返回 [`shared/api.ts`](shared/api.ts) 中定义的统一响应包装：
+所有后端接口均挂载于 `/api/v1`，业务 JSON 响应使用 [`shared/api.ts`](shared/api.ts) 定义的统一格式。
 
 ```json
 {
@@ -180,7 +223,9 @@ DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/react_admin pnpm db:m
 
 ### 核心接口一览
 
-- **健康检查**：`GET /api/v1/health`
+- **OpenAPI 3.1** 提供给 Agent 和客户端生成工具，访问 `GET /api/v1/openapi.json`。
+- **健康探针** 使用 `GET /api/v1/health/live` 检查进程存活，`GET /api/v1/health` 检查存储就绪。存储不可用时就绪接口返回 HTTP 503。
+- **下载** 对新上传记录的 `url` 发送带令牌的请求，会以附件形式返回原始文件。元数据接口继续返回 JSON。
 - **认证鉴权**：`POST /api/v1/auth/login`、`POST /api/v1/auth/refresh`、`POST /api/v1/auth/logout`、`GET /api/v1/auth/me`
 - **系统用户**：`GET / POST / PUT /:id / PATCH /:id/status / DELETE /:id` → `/api/v1/system/users`
 - **角色与 Casbin 策略**：`GET / POST / PUT /:id / DELETE /:id` 及 `GET / PUT /:id/policies` → `/api/v1/system/roles`
@@ -240,18 +285,9 @@ const canExport = hasPermission('system:user:export');
 └── LICENSE                          # MIT 开源协议
 ```
 
-## 自动发版与变更日志
+## 后端验证
 
-推送符合 `v*` 规则的版本标签（如 `v1.0.0` 或 `v1.1.0-rc.1`）会自动触发 [`.github/workflows/release.yml`](.github/workflows/release.yml)：
-
-1. 先运行全量门禁验证（`pnpm check` + `pnpm build`），确保质量不达标的标签不会发布；
-2. 自动运行 [`scripts/generate-release-notes.ts`](scripts/generate-release-notes.ts)，基于 Git 历史生成**全英文**结构化 Release Notes（包含版本概览、提交与贡献者统计、目标提交链接、按 Conventional Commits 分类的改动条目、作者与涉及文件清单）以及机器可读的 `changes.json`；
-3. 自动创建或更新对应的 GitHub Release，并将 `changes.json` 作为附件上传。
-
-```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
+`pnpm test` 包含 Hono API 测试。需要验证 PostgreSQL 提交、回滚和扩展表数据时，将 `TEST_DATABASE_URL` 指向测试数据库。测试账号需要有创建 schema 的权限，测试会创建并清理独立的 schema。CI 为这些测试提供 PostgreSQL 17。
 
 ## 快捷键
 
