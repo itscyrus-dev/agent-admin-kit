@@ -331,7 +331,7 @@ export function SidebarNav({
                                     aria-controls={subPanelId}
                                     onClick={() => toggleSubGroup(entry.subGroup.id)}
                                     className={cn(
-                                      'group/nav-item touch-target flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border-0 pr-3 pl-7 text-sm transition-[background-color,color] duration-150 focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none',
+                                      'group/nav-item touch-target flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-lg border-0 pr-3 pl-8 text-sm transition-[background-color,color] duration-150 focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none',
                                       hasSubActive && !isSubExpanded
                                         ? 'bg-[var(--selected-bg)] font-medium text-[var(--selected-foreground)]'
                                         : hasSubActive
@@ -342,7 +342,7 @@ export function SidebarNav({
                                     <SubIcon
                                       aria-hidden="true"
                                       className={cn(
-                                        'size-4 shrink-0',
+                                        'size-4 shrink-0 transition-transform duration-250 ease-out group-hover/nav-item:scale-120 motion-reduce:transition-none motion-reduce:group-hover/nav-item:scale-100',
                                         hasSubActive && !isSubExpanded
                                           ? 'text-[var(--selected-foreground)]'
                                           : 'text-sidebar-foreground/80',
@@ -389,7 +389,7 @@ export function SidebarNav({
                                                 }
                                                 onClick={() => handleNavigate(item.id)}
                                                 className={cn(
-                                                  'group/nav-item touch-target h-9 w-full cursor-pointer gap-2 rounded-lg border-0 py-0 pr-3 pl-12 text-[13px] transition-[background-color,color] duration-150',
+                                                  'group/nav-item touch-target h-9 w-full cursor-pointer gap-2.5 rounded-lg border-0 py-0 pr-3 pl-12 text-[13px] transition-[background-color,color] duration-150',
                                                   isActive
                                                     ? 'bg-[var(--selected-bg)] font-medium text-[var(--selected-foreground)] hover:bg-[var(--selected-bg)] hover:text-[var(--selected-foreground)]'
                                                     : 'font-normal text-sidebar-foreground/90 hover:bg-muted hover:text-sidebar-foreground',
