@@ -15,6 +15,7 @@ import {
 } from '@server/lib/authorization';
 import { syncCasbinPolicies } from '@server/lib/casbin';
 import { created, fail, ok, zodErrorHook } from '@server/lib/response';
+import { annotateAudit, auditOperation } from '@server/middleware/audit';
 import { jwtAuthMiddleware } from '@server/middleware/auth';
 import { casbinGuard } from '@server/middleware/casbin';
 import { repository } from '@server/store/repository';
@@ -36,6 +37,7 @@ rolesRoutes
   })
   .post(
     '/',
+    auditOperation('role.create', 'role'),
     casbinGuard('system:role', 'create'),
     zValidator('json', createRoleSchema, zodErrorHook),
     async (c) => {
@@ -66,12 +68,17 @@ rolesRoutes
         );
       }
       const role = repository.createRole(input);
+      annotateAudit(c, role.id, {
+        permissions: { before: [], after: role.permissions },
+        status: { before: null, after: role.status },
+      });
       await syncCasbinPolicies();
       return created(c, role, 'Role created');
     },
   )
   .put(
     '/:id',
+    auditOperation('role.update', 'role'),
     casbinGuard('system:role', 'update'),
     zValidator('json', updateRoleSchema, zodErrorHook),
     async (c) => {
@@ -117,33 +124,54 @@ rolesRoutes
       }
 
       await syncCasbinPolicies();
+      annotateAudit(c, id, {
+        ...(changesPermissions
+          ? {
+              permissions: { before: existing.permissions, after: updated.permissions },
+            }
+          : {}),
+        ...(existing.status !== updated.status
+          ? { status: { before: existing.status, after: updated.status } }
+          : {}),
+      });
       return ok(c, updated, 'Role updated');
     },
   )
-  .delete('/:id', casbinGuard('system:role', 'delete'), async (c) => {
-    const id = c.req.param('id');
-    const existing = repository.getRoleById(id);
-    if (!existing) {
-      return fail(c, 404, ErrorCode.NOT_FOUND, 'Role not found', 'NOT_FOUND');
-    }
+  .delete(
+    '/:id',
+    auditOperation('role.delete', 'role'),
+    casbinGuard('system:role', 'delete'),
+    async (c) => {
+      const id = c.req.param('id');
+      const existing = repository.getRoleById(id);
+      if (!existing) {
+        return fail(c, 404, ErrorCode.NOT_FOUND, 'Role not found', 'NOT_FOUND');
+      }
 
-    if (existing.builtIn) {
-      return fail(
-        c,
-        400,
-        ErrorCode.BAD_REQUEST,
-        'Built-in system roles cannot be deleted',
-        'BAD_REQUEST',
-      );
-    }
+      if (existing.builtIn) {
+        return fail(
+          c,
+          400,
+          ErrorCode.BAD_REQUEST,
+          'Built-in system roles cannot be deleted',
+          'BAD_REQUEST',
+        );
+      }
 
-    if (!canManageRoles(c.get('authUser'), [id])) {
-      return fail(c, 403, ErrorCode.FORBIDDEN, 'Cannot manage this role', 'FORBIDDEN');
-    }
-    repository.deleteRole(id);
-    await syncCasbinPolicies();
-    return ok(c, { id, deleted: true }, 'Role deleted');
-  })
+      if (!canManageRoles(c.get('authUser'), [id])) {
+        return fail(
+          c,
+          403,
+          ErrorCode.FORBIDDEN,
+          'Cannot manage this role',
+          'FORBIDDEN',
+        );
+      }
+      repository.deleteRole(id);
+      await syncCasbinPolicies();
+      return ok(c, { id, deleted: true }, 'Role deleted');
+    },
+  )
   .get('/:id/policies', casbinGuard('system:role', 'read'), (c) => {
     const id = c.req.param('id');
     const role = repository.getRoleById(id);
@@ -166,6 +194,7 @@ rolesRoutes
   })
   .put(
     '/:id/policies',
+    auditOperation('role.permissions.update', 'role'),
     casbinGuard('system:role', 'assign'),
     zValidator('json', updateRolePoliciesSchema, zodErrorHook),
     async (c) => {
@@ -192,6 +221,9 @@ rolesRoutes
       }
 
       await syncCasbinPolicies();
+      annotateAudit(c, id, {
+        permissions: { before: existing.permissions, after: updated.permissions },
+      });
       return ok(c, updated, 'Role policies updated and synced to Casbin');
     },
   );

@@ -4,14 +4,14 @@ import { getPool } from '@server/db/pool';
 export async function inTransaction<T>(
   readOnly: boolean,
   run: (client: PoolClient) => Promise<T>,
+  pool = getPool(),
 ): Promise<T> {
-  const client = await getPool().connect();
+  const client = await pool.connect();
   let discard = false;
   try {
     await client.query(
       readOnly ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' : 'BEGIN',
     );
-    await client.query("SET LOCAL statement_timeout = '10s'");
     await client.query("SET LOCAL idle_in_transaction_session_timeout = '15s'");
     const result = await run(client);
     await client.query('COMMIT');

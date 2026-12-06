@@ -29,7 +29,7 @@ export async function runMigrations(): Promise<MigrationSummary> {
 
     const files = readdirSync(MIGRATIONS_DIR)
       .filter((file) => file.endsWith('.sql'))
-      .sort((a, b) => a.localeCompare(b));
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
     const applied: string[] = [];
     const skipped: string[] = [];

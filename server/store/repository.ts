@@ -6,6 +6,8 @@ import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import path from 'node:path';
 import type { PageResult } from '@shared/api';
+import type { AuditEntry, AuditQuery } from '@shared/audit';
+import type { CrudRecord } from '@shared/crud';
 import {
   PERMISSION_CODES,
   type AuthUserProfile,
@@ -36,9 +38,10 @@ import type { UploadedFileRecord } from '@shared/upload';
 import { isDemoMode, isProduction, validateServerConfig } from '@server/config';
 import { runMigrations } from '@server/db/migrate';
 import { loadStoreFromPostgres, saveStoreChanges } from '@server/db/pgSync';
-import { isPostgresConfigured, waitForDatabase } from '@server/db/pool';
+import { getReadPool, isPostgresConfigured, waitForDatabase } from '@server/db/pool';
 import { inTransaction } from '@server/db/transaction';
 import { hashPassword, verifyPassword } from '@server/lib/password';
+import { insertAudit, listAudit } from '@server/store/audit';
 
 export interface StoredUser {
   id: string;
@@ -81,7 +84,9 @@ export interface StoreData {
   dictItems: DictItem[];
   uploads: UploadedFileRecord[];
   sessions?: AuthSession[];
+  auditEntries?: AuditEntry[];
   uploadContents?: Record<string, string>;
+  generatedResources?: Record<string, CrudRecord[]>;
 }
 
 interface AuthSession {
@@ -95,6 +100,7 @@ interface StoreRequest {
   client?: PoolClient;
   pendingUploads: Map<string, Buffer>;
   changed: boolean;
+  readOnly: boolean;
 }
 
 export interface ListUsersFilter {
@@ -143,8 +149,10 @@ const ADMIN_PERMISSIONS: PermissionCode[] = [
   'system:dict:update',
   'file:upload:read',
   'file:upload:create',
+  // <demos-only>
   'demo:components:view',
   'demo:access:view',
+  // </demos-only>
 ];
 
 const VIEWER_PERMISSIONS: PermissionCode[] = [
@@ -154,8 +162,10 @@ const VIEWER_PERMISSIONS: PermissionCode[] = [
   'system:dept:read',
   'system:dict:read',
   'file:upload:read',
+  // <demos-only>
   'demo:components:view',
   'demo:access:view',
+  // </demos-only>
 ];
 
 const SEEDED_SVG_PREVIEW = `data:image/svg+xml;base64,${Buffer.from(
@@ -821,6 +831,7 @@ async function createSeedData(demo: boolean): Promise<StoreData> {
       visible: false,
     },
 
+    // <demos-only>
     // Directory: Demos & Kit
     {
       id: 'menu-dir-demos',
@@ -848,9 +859,12 @@ async function createSeedData(demo: boolean): Promise<StoreData> {
       status: 'active',
       visible: true,
     },
+    // </demos-only>
     {
       id: 'btn-upload-read',
+      // <demos-only:replace with="      parentId: 'menu-dir-system',">
       parentId: 'menu-components',
+      // </demos-only:replace>
       type: 'button',
       title: 'View Uploads',
       titleZh: '查看上传记录',
@@ -862,7 +876,9 @@ async function createSeedData(demo: boolean): Promise<StoreData> {
     },
     {
       id: 'btn-upload-create',
+      // <demos-only:replace with="      parentId: 'menu-dir-system',">
       parentId: 'menu-components',
+      // </demos-only:replace>
       type: 'button',
       title: 'Upload File',
       titleZh: '上传文件',
@@ -874,7 +890,9 @@ async function createSeedData(demo: boolean): Promise<StoreData> {
     },
     {
       id: 'btn-upload-delete',
+      // <demos-only:replace with="      parentId: 'menu-dir-system',">
       parentId: 'menu-components',
+      // </demos-only:replace>
       type: 'button',
       title: 'Delete File',
       titleZh: '删除文件',
@@ -884,6 +902,7 @@ async function createSeedData(demo: boolean): Promise<StoreData> {
       status: 'active',
       visible: false,
     },
+    // <demos-only>
     {
       id: 'menu-access-demo',
       parentId: 'menu-dir-demos',
@@ -898,6 +917,7 @@ async function createSeedData(demo: boolean): Promise<StoreData> {
       status: 'active',
       visible: true,
     },
+    // </demos-only>
   ];
 
   const dictTypes: StoredDictType[] = [
@@ -1265,7 +1285,9 @@ class Repository {
   private localData: StoreData = structuredClone(EMPTY_STORE);
   private opening?: Promise<void>;
   private writing = Promise.resolve();
-  private readSnapshot?: { revision: string; data: StoreData };
+  private readonly snapshots: Partial<
+    Record<'primary' | 'replica', { revision: string; data: StoreData }>
+  > = {};
 
   private get storeFile(): string {
     return path.resolve(process.env.STORE_FILE || path.join('data', 'store.json'));
@@ -1332,7 +1354,10 @@ class Repository {
     this.localData = after;
   }
 
-  private async postgresReadSnapshot(client: PoolClient): Promise<StoreData> {
+  private async postgresReadSnapshot(
+    client: PoolClient,
+    source: 'primary' | 'replica' = 'primary',
+  ): Promise<StoreData> {
     const { rows } = await client.query<{ revision: string }>(
       'SELECT revision FROM app_store_revision WHERE singleton',
     );
@@ -1340,10 +1365,10 @@ class Repository {
     if (revision === undefined)
       throw new Error('PostgreSQL store revision is missing.');
 
-    const previous = this.readSnapshot;
+    const previous = this.snapshots[source];
     if (previous?.revision === revision) return previous.data;
     const data = await loadStoreFromPostgres(client);
-    this.readSnapshot = { revision, data };
+    this.snapshots[source] = { revision, data };
     return data;
   }
 
@@ -1365,6 +1390,7 @@ class Repository {
           client,
           pendingUploads: new Map<string, Buffer>(),
           changed: false,
+          readOnly: !write,
         };
 
         const success = await this.requests.run(request, run);
@@ -1388,6 +1414,7 @@ class Repository {
         data,
         pendingUploads: new Map<string, Buffer>(),
         changed: false,
+        readOnly: !write,
       };
       const success = await this.requests.run(request, run);
       if (success && request.changed) {
@@ -1399,6 +1426,77 @@ class Repository {
     const pending = this.writing.then(runLocal);
     this.writing = pending.catch(() => {});
     return pending;
+  }
+
+  // Only call after the route checks the current principal and grants on the primary.
+  async readBusiness<T>(
+    consistency: string | undefined,
+    read: () => T | Promise<T>,
+  ): Promise<T> {
+    const scope = this.request;
+    const pool = scope.readOnly && consistency !== 'primary' ? getReadPool() : null;
+    if (!scope.client || !pool) return read();
+
+    const result = await inTransaction(
+      true,
+      async (client) =>
+        this.requests.run({ ...scope, client }, async () => ({ value: await read() })),
+      pool,
+    ).catch((error: unknown) => {
+      console.warn('[agent-admin-api] Read replica unavailable, using primary', {
+        code: error instanceof Error && 'code' in error ? error.code : undefined,
+      });
+      return undefined;
+    });
+    return result ? result.value : read();
+  }
+
+  async readBusinessSnapshot<T>(
+    consistency: string | undefined,
+    read: () => T,
+  ): Promise<T> {
+    const primary = this.request.client;
+    return this.readBusiness(consistency, async () => {
+      const scope = this.request;
+      if (!scope.client || scope.client === primary) return read();
+      const data = await this.postgresReadSnapshot(scope.client, 'replica');
+      return this.requests.run({ ...scope, data }, read);
+    });
+  }
+
+  getLocalCrudRecords(resource: string): readonly CrudRecord[] {
+    const records = this.data.generatedResources;
+    return records && Object.hasOwn(records, resource) ? (records[resource] ?? []) : [];
+  }
+
+  setLocalCrudRecords(resource: string, records: CrudRecord[]): void {
+    (this.data.generatedResources ??= {})[resource] = records;
+    this.markChanged();
+  }
+
+  async appendAuditEntry(entry: AuditEntry): Promise<void> {
+    const { client } = this.request;
+    if (client) {
+      await insertAudit(client, entry);
+      return;
+    }
+    (this.data.auditEntries ??= []).push(entry);
+    this.markChanged();
+  }
+
+  async appendFailedAuditEntry(entry: AuditEntry): Promise<void> {
+    if (isPostgresConfigured()) {
+      await inTransaction(false, (client) => insertAudit(client, entry));
+      return;
+    }
+    await this.withRequest(true, async () => {
+      await this.appendAuditEntry(entry);
+      return true;
+    });
+  }
+
+  listAuditEntries(query: AuditQuery): Promise<PageResult<AuditEntry>> {
+    return listAudit(this.request.client, this.data.auditEntries ?? [], query);
   }
 
   private markChanged(): void {

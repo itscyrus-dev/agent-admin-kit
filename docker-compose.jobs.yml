@@ -1,0 +1,64 @@
+# Overlay for either docker-compose.yml or docker-compose.prod.yml.
+x-queue-environment: &queue-environment
+  QUEUE_DRIVER: ${QUEUE_DRIVER:-postgres}
+  QUEUE_DATABASE_URL: ${QUEUE_DATABASE_URL:-}
+  QUEUE_NAMESPACE: ${QUEUE_NAMESPACE:-agent_admin_jobs}
+  REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+
+services:
+  api:
+    environment: *queue-environment
+
+  worker:
+    profiles: [jobs]
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+      target: runner
+    command: ['pnpm', 'worker:start']
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 40s
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      <<: *queue-environment
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-react_admin}}
+      QUEUE_CONCURRENCY: ${QUEUE_CONCURRENCY:-2}
+      JOB_TIMEZONE: ${JOB_TIMEZONE:-UTC}
+      AUTH_PRUNE_CRON: ${AUTH_PRUNE_CRON:-15 3 * * *}
+      WORKER_MONITOR_HOST: 0.0.0.0
+      WORKER_MONITOR_PORT: ${WORKER_MONITOR_PORT:-9465}
+      WORKER_CRON_GRACE_SECONDS: ${WORKER_CRON_GRACE_SECONDS:-120}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:' + (process.env.WORKER_MONITOR_PORT || 9465) + '/health/ready', { signal: AbortSignal.timeout(3000) }).then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  redis:
+    profiles: [redis]
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    command:
+      - sh
+      - -ec
+      - |
+        set -- redis-server --appendonly yes --maxmemory-policy noeviction
+        if [ -n "$$REDIS_PASSWORD" ]; then set -- "$$@" --requirepass "$$REDIS_PASSWORD"; fi
+        exec "$$@"
+    volumes:
+      - redis_job_data:/data
+
+volumes:
+  redis_job_data:

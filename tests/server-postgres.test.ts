@@ -167,6 +167,34 @@ test(
         200,
       );
 
+      await database.query(`ALTER TABLE ${schema}.admin_audit_logs
+        ADD CONSTRAINT audit_test_force_rollback CHECK (action <> 'user.create' OR outcome <> 'succeeded')`);
+      const rejectedAudit = await app.request('/api/v1/system/users', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          username: 'audit-rollback',
+          email: 'audit-rollback@example.com',
+          name: 'Audit rollback',
+          password: 'audit-rollback-test-password',
+          departmentId: 'dept-hq',
+          roleIds: ['role-viewer'],
+        }),
+      });
+      assert.equal(rejectedAudit.status, 500);
+      assert.equal(
+        (
+          await database.query(
+            `SELECT id FROM ${schema}.users WHERE username = 'audit-rollback'`,
+          )
+        ).rowCount,
+        0,
+      );
+      const finalAudit =
+        await database.query(`SELECT outcome, status_code FROM ${schema}.admin_audit_logs
+        WHERE action = 'user.create'`);
+      assert.deepEqual(finalAudit.rows, [{ outcome: 'failed', status_code: 500 }]);
+
       const logout = await app.request('/api/v1/auth/logout', {
         method: 'POST',
         headers,

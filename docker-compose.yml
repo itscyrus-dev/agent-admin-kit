@@ -36,6 +36,8 @@ services:
       AUTO_MIGRATE: ${AUTO_MIGRATE:-1}
       DEMO_MODE: ${DEMO_MODE:-1}
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-react_admin}
+      DATABASE_READ_URL: ${DATABASE_READ_URL:-}
+      PG_READ_POOL_MAX: ${PG_READ_POOL_MAX:-5}
       JWT_SECRET: ${JWT_SECRET:-}
       PUBLIC_API_URL: http://127.0.0.1:${API_PORT:-4000}/api/v1
       PUBLIC_WEB_URL: http://127.0.0.1:${WEB_PORT:-8080}
@@ -44,7 +46,6 @@ services:
     volumes:
       - ./server:/app/server
       - ./shared:/app/shared
-      - ./package.json:/app/package.json:ro
       - ./tsconfig.json:/app/tsconfig.json:ro
     ports:
       - '127.0.0.1:${API_PORT:-4000}:4000'
@@ -89,7 +90,6 @@ services:
       - ./vite.config.ts:/app/vite.config.ts:ro
       - ./tsconfig.json:/app/tsconfig.json:ro
       - ./components.json:/app/components.json:ro
-      - ./package.json:/app/package.json:ro
     ports:
       - '127.0.0.1:${WEB_PORT:-8080}:5173'
     healthcheck:
