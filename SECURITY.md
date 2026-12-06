@@ -28,8 +28,8 @@ We aim to acknowledge reports within **48 hours** and provide an assessment or r
 
 Agent Admin Kit ships with the following security controls by default; review them before deploying to production:
 
-- **JWT Signing Secret (`JWT_SECRET`)**: `.env.example` includes a development-only fallback (`JWT_SECRET`). Always override `JWT_SECRET` with a strong, randomly generated secret in staging and production deployments.
-- **Authentication & Casbin RBAC Enforcement**: Protected business endpoints in `server/routes/` enforce `jwtAuthMiddleware` (`server/middleware/auth.ts`) together with `casbinGuard(obj, act)` (`server/middleware/casbin.ts`). Any mutation to roles, role policies, or user status/assignments must keep Casbin policies synchronized.
-- **Schema Validation**: Request payloads and query parameters are validated on the server using `@hono/zod-validator` (`zodErrorHook`) against shared Zod schemas in `shared/`.
-- **File Upload Restrictions**: Upload endpoints (`server/routes/uploads.ts`) enforce size and MIME allowlist limits defined in `shared/upload.ts` (`UPLOAD_MAX_SIZE_BYTES` = 5 MB and `UPLOAD_ALLOWED_MIME_TYPES`).
-- **Demo Accounts & Persistence**: Default demo accounts (`super`, `admin`, `viewer` with password `123456`) and local JSON persistence (`data/store.json` when `DATABASE_URL` is unset) are intended for local development and evaluation only. Change or remove seeded demo credentials and configure PostgreSQL (`DATABASE_URL`) for production environments.
+- **Production startup** requires PostgreSQL and an explicit random JWT signing secret. Demo seeding and the browser's demo sign-in shortcuts are development features. Legacy seeded accounts with the original demo password are disabled when deploying the updated server.
+- **Authentication** uses 15-minute access tokens tied to persistent sessions. Logout, account disablement, and password reset revoke the affected sessions. Login requests are limited by account and across the API. PostgreSQL deployments share the limit state across instances.
+- **Authorization** checks resource access through Casbin and validates which target accounts, roles, and permissions the actor can manage. Profile edits, role assignment, and password resets have separate server-side checks.
+- **Uploads** apply a request body limit before multipart parsing and store file content. Downloads use bearer authorization and return attachments with content sniffing disabled. Uploaded content should be treated as untrusted.
+- **Storage** commits resource changes and policy updates together before the API acknowledges the operation. Development JSON storage is intended for a single API process.

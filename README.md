@@ -20,16 +20,40 @@ An **AI-Agent-ready full-stack enterprise admin template** combining **React 19 
 </p>
 
 <p>
+  <a href="#how-to-use-with-ai">Use with AI</a> ·
   <a href="#getting-started">Quick Start</a> ·
   <a href="#available-scripts">Quality Checks</a> ·
   <a href="AGENTS.md">AI Spec</a> ·
-  <a href="#restful-api-contract">API Contract</a> ·
-  <a href="#automated-releases">Releases</a>
+  <a href="docs/COMPONENT_KIT.md">Component Kit</a> ·
+  <a href="#restful-api-contract">API Contract</a>
 </p>
 
 </div>
 
 Built so different AI coding agents can ship consistent, accessible, policy-compliant features without visual drift, architectural boundary violations, or manual hand-holding.
+
+## How to Use with AI
+
+You don't need to read the entire codebase or configure everything manually. Works out of the box with **Claude Code, Cursor, Antigravity, Codex, and GitHub Copilot** in 3 steps:
+
+1. **Open your AI coding tool** (in an empty directory, or inside a cloned copy of this repo).
+2. **Copy the prompt block below and send it to your AI**, replacing the last line with what you want to build.
+3. **Let the AI handle the rest** — setup, full-stack implementation, `pnpm check && pnpm build` verification, and starting the app for preview.
+
+> Copy and paste this entire block directly to your AI Agent:
+
+```text
+Use the open-source full-stack admin template https://github.com/itscyrus-dev/agent-admin-kit to build my admin application:
+
+1. If this workspace does not have the repository yet, clone it and run `pnpm install`; if it is already present, verify dependencies and environment setup first.
+2. Before writing any code, read `AGENTS.md` and `docs/COMPONENT_KIT.md` in full, and strictly follow all module boundaries (`shared/` / `server/` / `web/`), semantic design tokens, component reuse rules (prefer `@/components/kit` and `@/components/ui`), Casbin RBAC guards, and `en` / `zh-CN` i18n parity.
+3. Never use raw Tailwind palette colors, hardcoded hex colors, raw HTML `<table>`/`<select>`/`<textarea>`, `window.alert`/`confirm`, `lucide-react`, or raw `fetch()` outside `web/src/lib/http.ts`.
+4. Deliver every feature end-to-end in order: shared Zod contracts (`shared/`) -> Hono routes, Casbin guards & migrations (`server/`) -> typed API client & i18n (`web/src/lib/`, `web/src/i18n/`) -> pages & navigation (`web/src/pages/`, `web/src/App.tsx`).
+5. After making changes, always run `pnpm check && pnpm build` to verify TypeScript, ESLint, Prettier, automated convention gates, and tests all pass, then start the app so I can preview it.
+
+First confirm the workspace is ready, then implement the following requirement strictly following all rules above:
+[Describe your requirement here, e.g. Add a full-stack "Order Management" module with filters, pagination, CSV export, create/edit drawer, and RBAC permissions]
+```
 
 ## AI-Agent-First Architecture
 
@@ -41,7 +65,7 @@ Built so different AI coding agents can ship consistent, accessible, policy-comp
 
 - **Full-Stack Single-Repo Architecture (`web/` + `server/` + `shared/`)**: Frontend and backend share exact TypeScript interfaces and Zod validation schemas via `@shared/*`.
 - **HonoJS REST API & Unified Response Envelope**: Every endpoint returns `{ code, message, error, data }` with HTTP status alignment, Zod request validation (`zValidator` + `zodErrorHook`), and structured error codes (`shared/api.ts`).
-- **JWT Authentication (`hono/jwt`)**: Access + refresh token pair (`HS256`), single-flight automatic 401 refresh & retry in [`web/src/lib/http.ts`](web/src/lib/http.ts), token revocation on logout, session restore, and one-click demo account switching.
+- **JWT Authentication (`hono/jwt`)**: Access + refresh token pair (`HS256`), single-flight automatic 401 refresh & retry in [`web/src/lib/http.ts`](web/src/lib/http.ts), persistent session revocation on logout, session restore, and one-click account switching in demo mode.
 - **Real Casbin RBAC Enforcement**:
   - Backend [`server/lib/casbin.ts`](server/lib/casbin.ts) runs a live Casbin `Enforcer` (`keyMatch2` resource matching + `role:super` bypass) enforced on protected business routes via `casbinGuard(obj, act)`.
   - Updating a role's permissions in **Roles & RBAC** immediately syncs the live Casbin enforcer and refreshes active user permissions.
@@ -54,7 +78,7 @@ Built so different AI coding agents can ship consistent, accessible, policy-comp
   - **Dictionaries**: Split master-detail enum types and badge-styled dictionary items.
 - **Reusable Common Component Kit (`web/src/components/kit/`, see [`docs/COMPONENT_KIT.md`](docs/COMPONENT_KIT.md))**:
   - `SchemaForm` & `KeyValueEditor` (declarative typed form builder + dynamic key-value editor)
-  - `DataTable`, `DataTablePagination` & `DataTableColumnSettings` (TanStack Table v9, sorting, search, column visibility/pinning/reordering, pagination)
+  - `DataTable`, `DataTablePagination` & `DataTableColumnSettings` (shadcn/ui Data Table with sorting, search, column visibility/pinning/reordering, and pagination)
   - `CrudSearchForm` & `CrudSearchSelect` (responsive collapsible search bar)
   - `ActionGroup` (Casbin-aware inline row actions with automatic overflow dropdown & `Popconfirm`)
   - `CrudModal`, `ConfirmDialog` & `Popconfirm` (Radix Drawer/Dialog overlays with loading states and close guards)
@@ -71,7 +95,7 @@ Built so different AI coding agents can ship consistent, accessible, policy-comp
 | Layer                        | Technology                                                                                                                                                                                                                         |
 | :--------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Frontend (`web/`)            | [React 19](https://react.dev/) · [Vite 8](https://vite.dev/) · [Tailwind CSS v4](https://tailwindcss.com/) · [shadcn/ui](https://ui.shadcn.com/) · [Radix UI](https://www.radix-ui.com/) · [Tabler Icons](https://tabler.io/icons) |
-| Tables & Charts              | [TanStack Table v9](https://tanstack.com/table) · [Recharts 3](https://recharts.org/) · [Motion](https://motion.dev/)                                                                                                              |
+| Tables & Charts              | [shadcn/ui Data Table](https://ui.shadcn.com/docs/components/data-table) · [shadcn/ui Charts](https://ui.shadcn.com/charts) · [Motion](https://motion.dev/)                                                                        |
 | Backend (`server/`)          | [HonoJS 4](https://hono.dev/) · `@hono/node-server` · `hono/jwt` · `@hono/zod-validator` · [PostgreSQL (`pg`)](https://www.postgresql.org/)                                                                                        |
 | Infrastructure               | [Docker Compose](https://docs.docker.com/compose/) (`postgres:17-alpine` + Node 22 API + Nginx 1.27 SPA proxy)                                                                                                                     |
 | Authorization                | [Casbin](https://casbin.org/) (`casbin` RBAC model + `keyMatch2`)                                                                                                                                                                  |
@@ -100,7 +124,7 @@ pnpm dev
 
 ### One-Click Docker Startup (PostgreSQL + API + Web)
 
-Boot the entire full-stack environment — PostgreSQL 17, automated SQL migrations + seeding, Hono API, and Nginx-served React frontend — with one command:
+Start the development environment with PostgreSQL 17, automatic migrations, demo data, the Hono API, and the Vite frontend.
 
 ```bash
 docker compose up -d --build
@@ -108,41 +132,60 @@ docker compose up -d --build
 pnpm docker:up
 ```
 
-- **Web App (Nginx + `/api` proxy)**: `http://127.0.0.1:8080`
+- **Web App (Vite + `/api` proxy)**: `http://127.0.0.1:8080`
 - **Hono API**: `http://127.0.0.1:4000/api/v1/health`
 - **PostgreSQL 17**: `postgresql://postgres:postgres@127.0.0.1:5432/react_admin`
 
 Stop containers with `pnpm docker:down` (`docker compose down -v` to also wipe the `pg_data` volume).
 
+### Production Deployment
+
+Set these variables in the environment used by `docker compose -f docker-compose.prod.yml up -d --build`.
+
+| Variable                                            | Purpose                                                                                                                         |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `POSTGRES_PASSWORD`                                 | Password for the bundled PostgreSQL instance. Use a unique value.                                                               |
+| `DATABASE_URL`                                      | PostgreSQL connection URL. For the bundled instance, use `postgres:5432` as the host and port and URL-encode credentials.       |
+| `JWT_SECRET`                                        | Unique signing secret of at least 32 characters. Generate one with `openssl rand -hex 32`.                                      |
+| `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | Initial administrator credentials. Use at least 16 characters for the password. Remove both variables after bootstrap succeeds. |
+| `BOOTSTRAP_ADMIN_USERNAME`                          | Initial administrator login, which defaults to `owner`.                                                                         |
+| `CORS_ORIGINS`                                      | Optional comma-separated origins for browser clients hosted on other domains, when running the API directly.                    |
+
+The production stack exposes the app and API through Nginx on `WEB_PORT` (8080 by default). Terminate HTTPS at your ingress. The API and PostgreSQL containers communicate over the internal Compose network. Production requires PostgreSQL and checks signing configuration before listening.
+
+On upgrade, the API disables legacy seeded accounts that still use the original demo password. Set bootstrap credentials before upgrading a deployment that has no separately secured super administrator. Existing JWTs require a fresh sign-in. Older upload records still expose their metadata. Files whose bytes were never stored need to be uploaded again.
+
 ### Database Migrations (`server/db/migrations/`)
 
 Versioned SQL migrations live in [`server/db/migrations/`](server/db/migrations/) and are tracked in the `schema_migrations` table:
 
-- When `DATABASE_URL` is configured (including inside Docker), pending migrations run automatically on server boot (`AUTO_MIGRATE=1`) inside PostgreSQL transactions, and initial demo users, roles, menus, departments, dictionaries, uploads, and `casbin_rule` rows are seeded idempotently on an empty database.
+- When `DATABASE_URL` is configured (including inside Docker), pending migrations run automatically on server boot (`AUTO_MIGRATE=1`) inside PostgreSQL transactions, and a fresh database is initialized with roles, menus, and an active administrator. Development demo mode also initializes sample accounts and content.
 - Run migrations standalone anytime with:
 
 ```bash
 DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/react_admin pnpm db:migrate
 ```
 
-- When `DATABASE_URL` is omitted during quick local development (`pnpm dev`), the backend automatically falls back to local JSON persistence (`data/store.json`).
+- When `DATABASE_URL` is omitted during quick local development (`pnpm dev`), the backend uses atomic local JSON persistence (`data/store.json`). This mode is for a single local API process. The API reports write failures and preserves an invalid store file for recovery.
 
 ### Seeded Demo Accounts
 
-| Account  | Password | Casbin Role   | Permissions                                                                                                 |
-| :------- | :------- | :------------ | :---------------------------------------------------------------------------------------------------------- |
-| `super`  | `123456` | `role:super`  | Full access (all 29 permissions, wildcard bypass)                                                           |
-| `admin`  | `123456` | `role:admin`  | Create/update users, depts, dicts, uploads; read-only roles & menus; no delete on users/roles/menus/uploads |
-| `viewer` | `123456` | `role:viewer` | Read-only Overview, Analytics, Users, Departments, Dicts, Components, Access Demo (403 on Roles & Menus)    |
+The development commands enable demo seeding for a fresh store. Use `DEMO_MODE=0` to initialize your own administrator or use the production deployment.
+
+| Account  | Password | Casbin Role   | Permissions                                                                                              |
+| :------- | :------- | :------------ | :------------------------------------------------------------------------------------------------------- |
+| `super`  | `123456` | `role:super`  | Full access                                                                                              |
+| `admin`  | `123456` | `role:admin`  | Manage viewer accounts, departments, dictionaries, and uploads within delegated permissions              |
+| `viewer` | `123456` | `role:viewer` | Read-only Overview, Analytics, Users, Departments, Dicts, Components, Access Demo (403 on Roles & Menus) |
 
 ## Available Scripts
 
 | Command                  | Description                                                                               |
 | :----------------------- | :---------------------------------------------------------------------------------------- |
 | `pnpm dev`               | Run Hono API (`:4000`) and Vite web app (`:5173`) concurrently                            |
-| `pnpm dev:api`           | Run Hono backend in watch mode (`tsx watch server/index.ts`)                              |
+| `pnpm dev:api`           | Run the Hono API with development defaults and watch mode                                 |
 | `pnpm dev:web`           | Run Vite frontend dev server (`web/`)                                                     |
-| `pnpm start:api`         | Start the Hono API server once (`tsx server/index.ts`)                                    |
+| `pnpm start:api`         | Start the Hono API with production defaults                                               |
 | `pnpm db:migrate`        | Run pending PostgreSQL SQL migrations in `server/db/migrations/`                          |
 | `pnpm docker:up`         | Build and start PostgreSQL, API, and Web containers (`docker compose up -d --build`)      |
 | `pnpm docker:down`       | Stop and remove Docker Compose containers                                                 |
@@ -161,7 +204,7 @@ DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/react_admin pnpm db:m
 
 ## RESTful API Contract
 
-All API endpoints live under `/api/v1` and return a consistent envelope defined in [`shared/api.ts`](shared/api.ts):
+API endpoints live under `/api/v1`. Business JSON responses use the envelope defined in [`shared/api.ts`](shared/api.ts).
 
 ```json
 {
@@ -180,7 +223,10 @@ All API endpoints live under `/api/v1` and return a consistent envelope defined 
 
 ### Core Endpoints
 
-- **Health**: `GET /api/v1/health`
+- **OpenAPI 3.1** for agents and client generation at `GET /api/v1/openapi.json`.
+- **Health probes** use `GET /api/v1/health/live` for liveness and `GET /api/v1/health` for storage readiness. Readiness returns HTTP 503 if storage is unavailable.
+- **File download** uses the authenticated `url` returned for new uploads. It serves the original bytes as an attachment. The metadata endpoint continues to return JSON.
+
 - **Auth**: `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`
 - **System Users**: `GET / POST / PUT /:id / PATCH /:id/status / DELETE /:id` at `/api/v1/system/users`
 - **System Roles & Casbin**: `GET / POST / PUT /:id / DELETE /:id` and `GET / PUT /:id/policies` at `/api/v1/system/roles`
@@ -232,7 +278,7 @@ const canExport = hasPermission('system:user:export');
 │   └── src/
 │       ├── auth/                    # AuthProvider, useAuth, useAccess, AccessControl, ForbiddenState
 │       ├── components/
-│       │   ├── charts/              # Recharts visualizations
+│       │   ├── charts/              # shadcn/ui chart visualizations
 │       │   ├── common/              # MetricCard, MotionPrimitives, ToastProvider, ToastRegion
 │       │   ├── filters/             # Global FilterToolbar & notices
 │       │   ├── kit/                 # DataTable, Pagination, CrudModal, ConfirmDialog, FileUploader, PermissionTree, StatusBadge
@@ -252,7 +298,7 @@ const canExport = hasPermission('system:user:export');
 │   ├── lib/                         # response.ts, jwt.ts, casbin.ts, dashboardData.ts
 │   ├── middleware/                  # jwtAuthMiddleware, casbinGuard(obj, act)
 │   ├── routes/                      # auth, users, roles, menus, departments, dicts, rbac, uploads, dashboard
-│   └── store/                       # Repository with PostgreSQL write-through & local JSON fallback
+│   └── store/                       # Repository with PostgreSQL transactions and local JSON storage
 ├── shared/                          # Shared TypeScript contracts & Zod schemas (@shared/*)
 │   ├── api.ts                       # ApiResponse<T>, ErrorCode, PageQuery, PageResult<T>
 │   ├── auth.ts                      # PermissionCode, AuthUserProfile, TokenPair, login/refresh schemas
@@ -269,18 +315,9 @@ const canExport = hasPermission('system:user:export');
 └── LICENSE                          # MIT License
 ```
 
-## Automated Releases
+## Backend Verification
 
-Pushing a version tag matching `v*` (for example `v1.0.0` or `v1.1.0-rc.1`) triggers [`.github/workflows/release.yml`](.github/workflows/release.yml):
-
-1. Runs the full verification gate (`pnpm check` + `pnpm build`).
-2. Runs [`scripts/generate-release-notes.ts`](scripts/generate-release-notes.ts) to generate structured **English** release notes (version overview, commit count, contributor count, target commit, categorized Conventional Commit sections, commit author links, and touched file lists) plus a machine-readable `changes.json` manifest.
-3. Publishes (or updates) the GitHub Release automatically and attaches `changes.json`.
-
-```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
+`pnpm test` includes Hono API tests. To also test PostgreSQL commits, rollback, and extension-table preservation, point `TEST_DATABASE_URL` at a PostgreSQL 17 test database where the test user can create schemas. The suite creates and drops an isolated schema. CI provisions PostgreSQL for these tests.
 
 ## Keyboard Shortcuts
 
