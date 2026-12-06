@@ -1,7 +1,7 @@
 {
   "name": "agent-admin-kit",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "An AI-Agent-ready full-stack React 19 + HonoJS + TypeScript admin template with strict design tokens, shared Zod contracts, Casbin RBAC, and automated consistency gates.",
   "keywords": [
     "ai-agent",
