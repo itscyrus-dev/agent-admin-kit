@@ -2,6 +2,7 @@ import { ChannelBreakdownCard } from '@/components/charts/ChannelBreakdownCard';
 import { CohortRetentionChart } from '@/components/charts/CohortRetentionChart';
 import { RevenueTrendChart } from '@/components/charts/RevenueTrendChart';
 import { MetricCard } from '@/components/common/MetricCard';
+import { CountTo } from '@/components/kit';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useI18n } from '@/i18n';
 import type { DashboardSnapshot } from '@/types/dashboard';
@@ -26,7 +27,13 @@ export function AnalyticsPage({ data }: AnalyticsPageProps) {
           className="col-span-2 lg:col-span-1"
           tone="primary"
           title={t('analytics.kpi.d7Retention')}
-          value={formatPercent(d7?.ratio)}
+          value={
+            typeof d7?.ratio === 'number' ? (
+              <CountTo value={d7.ratio} formatter={formatPercent} />
+            ) : (
+              formatPercent(d7?.ratio)
+            )
+          }
           badge={{
             text:
               d7 && d7.eligible > 0
@@ -46,7 +53,7 @@ export function AnalyticsPage({ data }: AnalyticsPageProps) {
 
         <MetricCard
           title={t('analytics.kpi.trialSignups')}
-          value={formatInt(data.overview.trialStarts)}
+          value={<CountTo value={data.overview.trialStarts} formatter={formatInt} />}
           details={
             <span>
               {t('overview.kpi.paidActivations', {
@@ -58,7 +65,7 @@ export function AnalyticsPage({ data }: AnalyticsPageProps) {
 
         <MetricCard
           title={t('analytics.kpi.avgSession')}
-          value={`${data.overview.avgSessionMinutes}`}
+          value={<CountTo value={data.overview.avgSessionMinutes} decimals={1} />}
           unit={t('analytics.kpi.minUnit')}
           details={
             <span>
@@ -71,7 +78,7 @@ export function AnalyticsPage({ data }: AnalyticsPageProps) {
 
         <MetricCard
           title={t('analytics.kpi.bounceRate')}
-          value={formatPercent(data.overview.bounceRate)}
+          value={<CountTo value={data.overview.bounceRate} formatter={formatPercent} />}
           badge={{
             text:
               data.overview.bounceRate <= 0.34

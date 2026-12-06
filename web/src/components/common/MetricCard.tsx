@@ -16,7 +16,7 @@ export type StatusBadgeColor = 'accent' | 'default' | 'warning' | 'danger' | 'su
 
 interface MetricCardProps {
   title: string;
-  value: string;
+  value: ReactNode;
   unit?: string;
   tone?: MetricCardTone;
   badge?: {

@@ -1,4 +1,5 @@
 import { MetricCard } from '@/components/common/MetricCard';
+import { CountTo } from '@/components/kit';
 import { useI18n } from '@/i18n';
 import type { OverviewMetrics } from '@/types/dashboard';
 
@@ -25,7 +26,7 @@ export function OverviewKpiRow({ overview }: OverviewKpiRowProps) {
         className="col-span-2 lg:col-span-1"
         tone="primary"
         title={t('overview.kpi.mrr')}
-        value={formatCurrency(overview.mrr)}
+        value={<CountTo value={overview.mrr} formatter={formatCurrency} />}
         badge={{
           text: t('overview.kpi.mrrBadge', {
             change: formatSignedPercent(overview.mrrChangePct),
@@ -50,7 +51,7 @@ export function OverviewKpiRow({ overview }: OverviewKpiRowProps) {
 
       <MetricCard
         title={t('overview.kpi.activeUsers')}
-        value={formatInt(overview.activeUsers)}
+        value={<CountTo value={overview.activeUsers} formatter={formatInt} />}
         badge={{
           text: formatSignedPercent(overview.activeUsersChangePct),
           color: overview.activeUsersChangePct >= 0 ? 'accent' : 'danger',
@@ -73,7 +74,7 @@ export function OverviewKpiRow({ overview }: OverviewKpiRowProps) {
 
       <MetricCard
         title={t('overview.kpi.conversion')}
-        value={formatPercent(overview.conversionRate)}
+        value={<CountTo value={overview.conversionRate} formatter={formatPercent} />}
         badge={{
           text: formatSignedPercent(overview.conversionChangePct),
           color: overview.conversionChangePct >= 0 ? 'default' : 'warning',
@@ -96,7 +97,7 @@ export function OverviewKpiRow({ overview }: OverviewKpiRowProps) {
 
       <MetricCard
         title={t('overview.kpi.uptime')}
-        value={`${overview.uptimePct.toFixed(2)}%`}
+        value={<CountTo value={overview.uptimePct} decimals={2} suffix="%" />}
         badge={{
           text:
             overview.incidents === 0
