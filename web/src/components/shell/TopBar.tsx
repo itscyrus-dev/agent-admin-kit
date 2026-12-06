@@ -42,8 +42,8 @@ interface TopBarProps {
   onSelectView: (view: DashboardView) => void;
   onOpenProfile?: () => void;
   onRefresh: () => void;
-  onCycleTheme: () => void;
-  onOpenPreferences: () => void;
+  onCycleTheme?: () => void;
+  onOpenPreferences?: () => void;
   onOpenSearch: () => void;
   onOpenLock: () => void;
   onSignOut: () => void;
@@ -85,6 +85,9 @@ export function TopBar({
   const subGroupLabel = navSubGroup ? t(navSubGroup.labelKey) : null;
   const pageLabel = t(navItem.labelKey);
   const envShortLabel = t(`filters.env.${envMeta.id}.short`);
+  // <demos-only:replace with="  const fallbackProfileView: DashboardView = 'overview';">
+  const fallbackProfileView: DashboardView = 'access-demo';
+  // </demos-only:replace>
 
   return (
     <header className="topbar-row z-20 w-full shrink-0">
@@ -178,29 +181,33 @@ export function TopBar({
             </TooltipContent>
           </Tooltip>
 
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                data-slot="topbar-preferences-trigger"
-                aria-label={t('topbar.preferences')}
-                onClick={onOpenPreferences}
-                className={ICON_BTN_CLASS}
-              >
-                <IconSettings aria-hidden="true" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" sideOffset={6}>
-              {t('topbar.preferences')}
-            </TooltipContent>
-          </Tooltip>
+          {onOpenPreferences ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  data-slot="topbar-preferences-trigger"
+                  aria-label={t('topbar.preferences')}
+                  onClick={onOpenPreferences}
+                  className={ICON_BTN_CLASS}
+                >
+                  <IconSettings aria-hidden="true" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" sideOffset={6}>
+                {t('topbar.preferences')}
+              </TooltipContent>
+            </Tooltip>
+          ) : null}
 
-          <ThemeSwitcher
-            themePreference={themePreference}
-            onCycleTheme={onCycleTheme}
-          />
+          {onCycleTheme ? (
+            <ThemeSwitcher
+              themePreference={themePreference}
+              onCycleTheme={onCycleTheme}
+            />
+          ) : null}
 
           <LanguageSwitcher variant="topbar" />
 
@@ -276,7 +283,7 @@ export function TopBar({
             userName={userName}
             userEmail={userEmail}
             roleBadge={roleBadge}
-            onOpenProfile={onOpenProfile ?? (() => onSelectView('access-demo'))}
+            onOpenProfile={onOpenProfile ?? (() => onSelectView(fallbackProfileView))}
             onSignOut={onSignOut}
           />
         </div>

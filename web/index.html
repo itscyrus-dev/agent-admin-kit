@@ -14,51 +14,76 @@
     />
     <script>
       try {
-        const stored = localStorage.getItem('react-admin-theme');
-        const storedPalette = localStorage.getItem('react-admin-palette');
+        const defaults = window.__APP_PREFERENCES__ || {};
+        const allowDrawer = defaults.enablePreferencesDrawer !== false;
+        const allowTheme = allowDrawer || defaults.allowThemeToggle !== false;
+        const stored = allowTheme ? localStorage.getItem('react-admin-theme') : null;
+        const storedPalette = allowDrawer
+          ? localStorage.getItem('react-admin-palette')
+          : null;
         const storedLocale = localStorage.getItem('react-admin-locale');
         if (storedLocale === 'en' || storedLocale === 'zh-CN') {
           document.documentElement.lang = storedLocale;
         }
         const meta = document.querySelector('meta[name="color-scheme"]');
-        const isExplicit = stored === 'dark' || stored === 'light';
+        const activePref =
+          stored === 'dark' || stored === 'light' || stored === 'system'
+            ? stored
+            : defaults.theme || 'system';
+        const isExplicit = activePref === 'dark' || activePref === 'light';
         const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        const resolved = isExplicit ? stored : prefersDark ? 'dark' : 'light';
+        const resolved = isExplicit ? activePref : prefersDark ? 'dark' : 'light';
         if (meta) {
-          meta.setAttribute('content', isExplicit ? stored : 'light dark');
+          meta.setAttribute('content', isExplicit ? activePref : 'light dark');
         }
         document.documentElement.classList.toggle('dark', resolved === 'dark');
-        if (storedPalette && storedPalette !== 'default') {
-          document.documentElement.setAttribute('data-theme-palette', storedPalette);
+        const activePalette = storedPalette || defaults.palette || 'default';
+        if (activePalette && activePalette !== 'default') {
+          document.documentElement.setAttribute('data-theme-palette', activePalette);
         }
-        const storedRadius = localStorage.getItem('react-admin-radius');
+        const rawRadius = allowDrawer
+          ? localStorage.getItem('react-admin-radius')
+          : null;
+        const activeRadius = rawRadius || defaults.radius;
         if (
-          storedRadius === '0' ||
-          storedRadius === '0.25' ||
-          storedRadius === '0.5' ||
-          storedRadius === '0.75' ||
-          storedRadius === '1'
+          activeRadius === '0' ||
+          activeRadius === '0.25' ||
+          activeRadius === '0.5' ||
+          activeRadius === '0.75' ||
+          activeRadius === '1'
         ) {
-          document.documentElement.style.setProperty('--radius', storedRadius + 'rem');
+          document.documentElement.style.setProperty('--radius', activeRadius + 'rem');
         }
-        const storedFontSize = Number(localStorage.getItem('react-admin-font-size'));
+        const rawFontSize = allowDrawer
+          ? localStorage.getItem('react-admin-font-size')
+          : null;
+        const activeFontSize = Number(
+          rawFontSize !== null ? rawFontSize : defaults.fontSize,
+        );
         if (
-          Number.isFinite(storedFontSize) &&
-          storedFontSize >= 12 &&
-          storedFontSize <= 20
+          Number.isFinite(activeFontSize) &&
+          activeFontSize >= 12 &&
+          activeFontSize <= 20
         ) {
-          document.documentElement.style.fontSize = storedFontSize + 'px';
+          document.documentElement.style.fontSize = activeFontSize + 'px';
         }
-        if (localStorage.getItem('react-admin-dark-sidebar') === 'true') {
+        const resolveFlag = (key, fallback) => {
+          if (!allowDrawer) return Boolean(fallback);
+          const raw = localStorage.getItem(key);
+          if (raw === 'true') return true;
+          if (raw === 'false') return false;
+          return Boolean(fallback);
+        };
+        if (resolveFlag('react-admin-dark-sidebar', defaults.darkSidebar)) {
           document.documentElement.setAttribute('data-dark-sidebar', 'true');
         }
-        if (localStorage.getItem('react-admin-dark-header') === 'true') {
+        if (resolveFlag('react-admin-dark-header', defaults.darkHeader)) {
           document.documentElement.setAttribute('data-dark-header', 'true');
         }
-        if (localStorage.getItem('react-admin-color-weak') === 'true') {
+        if (resolveFlag('react-admin-color-weak', defaults.colorWeak)) {
           document.documentElement.setAttribute('data-color-weak', 'true');
         }
-        if (localStorage.getItem('react-admin-gray-mode') === 'true') {
+        if (resolveFlag('react-admin-gray-mode', defaults.grayMode)) {
           document.documentElement.setAttribute('data-gray-mode', 'true');
         }
       } catch {}

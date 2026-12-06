@@ -22,10 +22,12 @@ export const en = {
   'nav.group.management': 'Management',
   'nav.group.dashboard': 'Dashboard',
   'nav.group.system': 'System Management',
+  // <demos-only>
   'nav.group.demos': 'Demos & Kit',
   'nav.subGroup.forms': 'Forms & Inputs',
   'nav.subGroup.data': 'Data & Charts',
   'nav.subGroup.feedback': 'Overlays & Upload',
+  // </demos-only>
   'nav.overview.label': 'Overview',
   'nav.overview.title': 'Executive Overview',
   'nav.analytics.label': 'Analytics',
@@ -46,6 +48,7 @@ export const en = {
   'nav.system-departments.title': 'Organization & Departments',
   'nav.system-dicts.label': 'Dictionaries',
   'nav.system-dicts.title': 'System Dictionaries',
+  // <demos-only>
   'nav.components.label': 'Kit Overview',
   'nav.components.title': 'Component Kit & Pattern Hub',
   'nav.kit-forms.label': 'Schema Form',
@@ -64,6 +67,7 @@ export const en = {
   'nav.kit-upload.title': 'Multipart File Uploader & Preview',
   'nav.access-demo.label': 'Access Control',
   'nav.access-demo.title': 'RBAC & Casbin Playground',
+  // </demos-only>
 
   // Sidebar & TopBar
   'sidebar.primaryLabel': 'Primary',
@@ -103,6 +107,10 @@ export const en = {
   'preferences.subtitle': 'Customize preferences & preview live',
   'preferences.reset': 'Reset to defaults',
   'preferences.resetToast': 'Preferences reset to defaults',
+  'preferences.copyConfig': 'Copy Config',
+  'preferences.copyConfigToast':
+    'Config copied — paste into web/src/lib/appPreferences.ts to lock',
+  'preferences.copyConfigFailed': 'Unable to copy config to clipboard',
   'preferences.tab.appearance': 'Appearance',
   'preferences.tab.general': 'General',
   'preferences.tab.shortcuts': 'Shortcuts',
@@ -779,6 +787,7 @@ export const en = {
   'sysDicts.color.danger': 'Danger',
   'sysDicts.color.accent': 'Accent',
 
+  // <demos-only>
   // Components Kit Demo
   'kitDemo.title': 'Components & Pattern Kit',
   'kitDemo.subtitle':
@@ -887,6 +896,7 @@ export const en = {
   'accessDemo.adminBanner': 'Visible to Super Admin & Ops Admin (super, admin)',
   'accessDemo.allRolesBanner':
     'Visible to all authenticated roles (super, admin, viewer)',
+  // </demos-only>
 } as const;
 
 export type MessageKey = keyof typeof en;

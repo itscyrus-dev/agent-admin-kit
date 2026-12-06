@@ -32,14 +32,18 @@ Cross-layer imports (`web/src` importing `@server/*`, `server` importing `@/*`, 
 
 ## 3. Design System & Visual Tokens
 
-All visual tokens live in `web/src/index.css` and `web/src/lib/themePalettes.ts`.
+All visual tokens live in `web/src/index.css` and `web/src/lib/themePalettes.ts`. Global appearance defaults and runtime drawer locking live in `web/src/lib/appPreferences.ts` (`APP_PREFERENCES`).
 
-### 3.1 Aesthetic & Palettes
+### 3.1 Aesthetic, Palettes & Fixed Production Appearance
 
 - **Monochrome-First Canvas**:
   - Light: `#f5f5f5` canvas (`--background`), `#ffffff` card & sidebar (`--card`, `--sidebar`), `#18181b` primary (`--primary`), `#141416` ink (`--foreground`).
   - Dark: `#0c0c0e` canvas (`--background`), `#141417` card & sidebar (`--card`, `--sidebar`), `#fafafa` primary (`--primary`), `#f4f4f5` ink (`--foreground`).
 - **Curated Palettes**: 12 themes (`default`, `cobalt`, `sky`, `lavender`, `mint`, `crimson`, `indigo`, `emerald`, `ocean`, `rose`, `amber`, `slate`) applied via `data-theme-palette` in `web/src/lib/themePalettes.ts` and `web/src/index.css`. Accent palettes tint `--primary`, `--selected-bg`/`--selected-foreground`, and `--chart-1..3,5` while keeping neutral hover controls gray.
+- **Locking Appearance for Real Projects (`web/src/lib/appPreferences.ts`)**:
+  - During template preview, `APP_PREFERENCES.enablePreferencesDrawer` is `true` so developers can live-preview theme mode, palette, border radius (`0`–`1` rem), font size (`12`–`20` px), dark sidebar, and dark header.
+  - When bootstrapping a real project for a user, **choose a single visual preset matching the user's requirements** (e.g., `theme`, `palette`, `radius`, `fontSize`, `darkSidebar`, `darkHeader`), write it into `APP_PREFERENCES` in `web/src/lib/appPreferences.ts`, and set `enablePreferencesDrawer: false` (plus `allowThemeToggle: false` if light/dark mode should also be fixed). This hides the Preferences drawer trigger in `TopBar` & `LoginPage` and applies the locked appearance directly on first paint (`web/index.html` + `vite.config.ts`) without requiring runtime tweaking.
+  - You can also apply and lock appearance in one command via `pnpm clean:demos --palette <id> --radius <rem> --font-size <px> --theme <mode> --lock-preferences`.
 
 ### 3.2 Typography
 
@@ -185,4 +189,4 @@ pnpm check
 pnpm build
 ```
 
-`pnpm check` runs `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm check:conventions`, and `pnpm test` sequentially. Individual tools (`pnpm lint:fix`, `pnpm format`, `pnpm dev`, `pnpm dev:api`, `pnpm dev:web`, `pnpm start:api`, `pnpm db:migrate`, `pnpm docker:up`, `pnpm docker:down`, `pnpm docker:logs`, `pnpm preview`) are defined in `package.json`.
+`pnpm check` runs `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm check:conventions`, and `pnpm test` sequentially. Individual tools (`pnpm lint:fix`, `pnpm format`, `pnpm clean:demos`, `pnpm dev`, `pnpm dev:api`, `pnpm dev:web`, `pnpm start:api`, `pnpm db:migrate`, `pnpm docker:up`, `pnpm docker:down`, `pnpm docker:logs`, `pnpm preview`) are defined in `package.json`. When a user asks to strip the built-in showcase pages into a minimal starter or fix the project's appearance, run `pnpm clean:demos` (supporting `--brand "<Name>"`, `--theme`, `--palette`, `--radius`, `--font-size`, `--dark-sidebar`, `--dark-header`, `--lock-preferences`, `--lock-theme`) instead of hand-deleting demo references.

@@ -29,8 +29,8 @@ import { ThemeSwitcher } from './ThemeSwitcher';
 interface LoginPageProps {
   defaultAccount: string;
   themePreference: ThemePreference;
-  onCycleTheme: () => void;
-  onOpenPreferences: () => void;
+  onCycleTheme?: () => void;
+  onOpenPreferences?: () => void;
   onLogin: (payload: {
     username: string;
     password: string;
@@ -144,30 +144,34 @@ export function LoginPage({
       className="fixed inset-0 z-50 flex min-h-dvh w-full overflow-y-auto bg-background text-foreground"
     >
       <div className="fixed top-4 right-4 z-10 flex items-center gap-2">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="secondary"
-              size="icon"
-              data-slot="login-preferences-trigger"
-              aria-label={t('topbar.preferences')}
-              onClick={onOpenPreferences}
-              className="touch-target size-9 rounded-full border-0 bg-[var(--control-bg)] text-foreground/85 shadow-none hover:bg-[var(--control-bg-hover)] hover:text-foreground"
-            >
-              <IconSettings aria-hidden="true" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" sideOffset={6}>
-            {t('topbar.preferences')}
-          </TooltipContent>
-        </Tooltip>
+        {onOpenPreferences ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="secondary"
+                size="icon"
+                data-slot="login-preferences-trigger"
+                aria-label={t('topbar.preferences')}
+                onClick={onOpenPreferences}
+                className="touch-target size-9 rounded-full border-0 bg-[var(--control-bg)] text-foreground/85 shadow-none hover:bg-[var(--control-bg-hover)] hover:text-foreground"
+              >
+                <IconSettings aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={6}>
+              {t('topbar.preferences')}
+            </TooltipContent>
+          </Tooltip>
+        ) : null}
 
-        <ThemeSwitcher
-          variant="floating"
-          themePreference={themePreference}
-          onCycleTheme={onCycleTheme}
-        />
+        {onCycleTheme ? (
+          <ThemeSwitcher
+            variant="floating"
+            themePreference={themePreference}
+            onCycleTheme={onCycleTheme}
+          />
+        ) : null}
 
         <LanguageSwitcher variant="floating" />
       </div>

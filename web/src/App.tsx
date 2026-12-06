@@ -22,7 +22,9 @@ const FIXED_VIEWPORT_VIEWS = new Set<DashboardView>([
   'system-menus',
   'system-departments',
   'system-dicts',
+  // <demos-only>
   'kit-table',
+  // </demos-only>
 ]);
 
 const LazyAnalyticsPage = lazy(() =>
@@ -53,6 +55,7 @@ const LazySystemDictsPage = lazy(() =>
     default: m.SystemDictsPage,
   })),
 );
+// <demos-only>
 const LazyComponentsKitPage = lazy(() =>
   import('@/pages/demos/ComponentsKitPage').then((m) => ({
     default: m.ComponentsKitPage,
@@ -98,6 +101,7 @@ const LazyAccessControlDemoPage = lazy(() =>
     default: m.AccessControlDemoPage,
   })),
 );
+// </demos-only>
 
 export function App() {
   const { t } = useI18n();
@@ -175,6 +179,7 @@ export function App() {
             {view === 'system-menus' ? <LazySystemMenusPage /> : null}
             {view === 'system-departments' ? <LazySystemDepartmentsPage /> : null}
             {view === 'system-dicts' ? <LazySystemDictsPage /> : null}
+            {/* <demos-only> */}
             {view === 'components' ? (
               <LazyComponentsKitPage onNavigate={setView} />
             ) : null}
@@ -186,6 +191,7 @@ export function App() {
             {view === 'kit-overlays' ? <LazyKitOverlaysPage /> : null}
             {view === 'kit-upload' ? <LazyKitUploadPage /> : null}
             {view === 'access-demo' ? <LazyAccessControlDemoPage /> : null}
+            {/* </demos-only> */}
           </Suspense>
         </PageReveal>
       );

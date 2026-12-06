@@ -280,6 +280,8 @@ import { AreaTrendChart, DonutPieChart } from '@/components/kit';
 
 ## 5. Live Reference Implementation
 
+<!-- <demos-only:replace with="All reusable components remain available under `web/src/components/kit/` and `web/src/components/ui/` (interactive demo pages were removed via `pnpm clean:demos`)."> -->
+
 Explore and test every kit component interactively inside the running app under **Components & Demos** in the left sidebar (organized with collapsible 2nd-level sub-categories):
 
 - **Components Kit Hub** (`components`) — `web/src/pages/demos/ComponentsKitPage.tsx`
@@ -294,3 +296,5 @@ Explore and test every kit component interactively inside the running app under 
   - **Overlays & Menus** (`kit-overlays`) — `web/src/pages/demos/KitOverlaysPage.tsx` (`CrudModal`, `ConfirmDialog`, `Popconfirm`, `Popover`, `HoverCard`, `ContextMenu`, `useToast`)
   - **File Upload** (`kit-upload`) — `web/src/pages/demos/KitUploadPage.tsx` (`FileUploader`, `PermissionTree`)
 - **Access Demo** (`access-demo`) — `web/src/pages/demos/AccessDemoPage.tsx`
+
+<!-- </demos-only:replace> -->

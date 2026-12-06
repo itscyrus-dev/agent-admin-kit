@@ -10,6 +10,7 @@ export type DashboardView =
   | 'system-roles'
   | 'system-menus'
   | 'system-departments'
+  // <demos-only:replace with="  | 'system-dicts';">
   | 'system-dicts'
   | 'components'
   | 'kit-forms'
@@ -20,6 +21,7 @@ export type DashboardView =
   | 'kit-overlays'
   | 'kit-upload'
   | 'access-demo';
+// </demos-only:replace>
 
 export type PlanTier = 'Enterprise' | 'Pro' | 'Starter';
 export type UserStatus = 'active' | 'trial' | 'invited' | 'suspended';
