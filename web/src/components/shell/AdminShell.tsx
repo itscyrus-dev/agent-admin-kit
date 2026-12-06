@@ -13,6 +13,7 @@ import {
 import { useAccess, useAuth } from '@/auth';
 import { useToast } from '@/components/common/toastContext';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
+import { Spinner } from '@/components/ui/spinner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useShellShortcuts } from '@/hooks/useShellShortcuts';
 import { useThemeMode } from '@/hooks/useThemeMode';
@@ -26,6 +27,7 @@ import {
   type CloseTabScope,
 } from '@/lib/openTabs';
 import type { DashboardFilters, DashboardView } from '@/types/dashboard';
+import { LoginPage } from './LoginPage';
 import { OpenTabsBar } from './OpenTabsBar';
 import { SidebarNav } from './SidebarNav';
 import { TopBar } from './TopBar';
@@ -40,9 +42,6 @@ const LazyLockScreenDialog = lazy(() =>
 );
 const LazyLockScreenOverlay = lazy(() =>
   import('./LockScreenOverlay').then((m) => ({ default: m.LockScreenOverlay })),
-);
-const LazyLoginPage = lazy(() =>
-  import('./LoginPage').then((m) => ({ default: m.LoginPage })),
 );
 const LazyPreferencesDrawer = lazy(() =>
   import('./PreferencesDrawer').then((m) => ({ default: m.PreferencesDrawer })),
@@ -295,6 +294,71 @@ export function AdminShell({
     [login, onSelectView, showToast, t],
   );
 
+  const allowPreferencesDrawer = APP_PREFERENCES.enablePreferencesDrawer;
+  const allowThemeToggle =
+    APP_PREFERENCES.enablePreferencesDrawer || APP_PREFERENCES.allowThemeToggle;
+
+  const preferencesDrawerNode =
+    allowPreferencesDrawer && preferencesMounted ? (
+      <Suspense fallback={null}>
+        <LazyPreferencesDrawer
+          open={preferencesOpen}
+          onOpenChange={setPreferencesOpen}
+          theme={theme}
+          themePreference={themePreference}
+          palette={palette}
+          radius={radius}
+          fontSize={fontSize}
+          darkSidebar={darkSidebar}
+          darkHeader={darkHeader}
+          colorWeak={colorWeak}
+          grayMode={grayMode}
+          hasCustomPreferences={hasCustomPreferences}
+          onChangeThemePreference={setThemePreference}
+          onChangePalette={setPalette}
+          onChangeRadius={setRadius}
+          onChangeFontSize={setFontSize}
+          onChangeDarkSidebar={setDarkSidebar}
+          onChangeDarkHeader={setDarkHeader}
+          onChangeColorWeak={setColorWeak}
+          onChangeGrayMode={setGrayMode}
+          onResetPreferences={resetPreferences}
+          isMaximized={isMaximized}
+          onToggleMaximize={signedOut ? undefined : handleToggleMaximize}
+        />
+      </Suspense>
+    ) : null;
+
+  if (signedOut && !isBootstrapping) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <TooltipProvider delayDuration={150}>
+          <LoginPage
+            defaultAccount={rememberedAccount}
+            themePreference={themePreference}
+            onCycleTheme={allowThemeToggle ? cycleThemePreference : undefined}
+            onOpenPreferences={allowPreferencesDrawer ? openPreferences : undefined}
+            onLogin={handleLogin}
+          />
+          {preferencesDrawerNode}
+        </TooltipProvider>
+      </MotionConfig>
+    );
+  }
+
+  if (isBootstrapping || !isAuthenticated) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <div
+          aria-busy="true"
+          className="flex h-dvh w-full items-center justify-center bg-background text-muted-foreground"
+        >
+          <Spinner aria-hidden="true" className="size-5" />
+        </div>
+      </MotionConfig>
+    );
+  }
+
   return (
     <MotionConfig reducedMotion="user">
       <TooltipProvider delayDuration={150}>
@@ -339,15 +403,8 @@ export function AdminShell({
                 roleBadge={roleBadge}
                 onSelectView={handleSelectView}
                 onRefresh={onRefresh}
-                onCycleTheme={
-                  APP_PREFERENCES.enablePreferencesDrawer ||
-                  APP_PREFERENCES.allowThemeToggle
-                    ? cycleThemePreference
-                    : undefined
-                }
-                onOpenPreferences={
-                  APP_PREFERENCES.enablePreferencesDrawer ? openPreferences : undefined
-                }
+                onCycleTheme={allowThemeToggle ? cycleThemePreference : undefined}
+                onOpenPreferences={allowPreferencesDrawer ? openPreferences : undefined}
                 onOpenSearch={openSearch}
                 onOpenLock={openLockDialog}
                 onSignOut={handleSignOut}
@@ -392,8 +449,8 @@ export function AdminShell({
           </div>
         </SidebarProvider>
 
-        <Suspense fallback={null}>
-          {searchMounted ? (
+        {searchMounted ? (
+          <Suspense fallback={null}>
             <LazyGlobalSearchDialog
               open={searchOpen}
               onOpenChange={setSearchOpen}
@@ -406,80 +463,36 @@ export function AdminShell({
               onChangeFilters={onChangeFilters}
               onResetFilters={onResetFilters}
               onRefresh={onRefresh}
-              onCycleTheme={
-                APP_PREFERENCES.enablePreferencesDrawer ||
-                APP_PREFERENCES.allowThemeToggle
-                  ? cycleThemePreference
-                  : undefined
-              }
+              onCycleTheme={allowThemeToggle ? cycleThemePreference : undefined}
               onOpenLock={openLockDialog}
               onToggleMaximize={handleToggleMaximize}
               onCopyLink={handleCopyLink}
             />
-          ) : null}
+          </Suspense>
+        ) : null}
 
-          {lockMounted ? (
+        {lockMounted ? (
+          <Suspense fallback={null}>
             <LazyLockScreenDialog
               open={lockDialogOpen}
               onOpenChange={setLockDialogOpen}
               userName={userName}
               onLock={handleLock}
             />
-          ) : null}
+          </Suspense>
+        ) : null}
 
-          {lockPasscode !== null ? (
+        {lockPasscode !== null ? (
+          <Suspense fallback={null}>
             <LazyLockScreenOverlay
               userName={userName}
               expectedPasscode={lockPasscode}
               onUnlock={unlock}
             />
-          ) : null}
+          </Suspense>
+        ) : null}
 
-          {signedOut && !isBootstrapping ? (
-            <LazyLoginPage
-              defaultAccount={rememberedAccount}
-              themePreference={themePreference}
-              onCycleTheme={
-                APP_PREFERENCES.enablePreferencesDrawer ||
-                APP_PREFERENCES.allowThemeToggle
-                  ? cycleThemePreference
-                  : undefined
-              }
-              onOpenPreferences={
-                APP_PREFERENCES.enablePreferencesDrawer ? openPreferences : undefined
-              }
-              onLogin={handleLogin}
-            />
-          ) : null}
-
-          {APP_PREFERENCES.enablePreferencesDrawer && preferencesMounted ? (
-            <LazyPreferencesDrawer
-              open={preferencesOpen}
-              onOpenChange={setPreferencesOpen}
-              theme={theme}
-              themePreference={themePreference}
-              palette={palette}
-              radius={radius}
-              fontSize={fontSize}
-              darkSidebar={darkSidebar}
-              darkHeader={darkHeader}
-              colorWeak={colorWeak}
-              grayMode={grayMode}
-              hasCustomPreferences={hasCustomPreferences}
-              onChangeThemePreference={setThemePreference}
-              onChangePalette={setPalette}
-              onChangeRadius={setRadius}
-              onChangeFontSize={setFontSize}
-              onChangeDarkSidebar={setDarkSidebar}
-              onChangeDarkHeader={setDarkHeader}
-              onChangeColorWeak={setColorWeak}
-              onChangeGrayMode={setGrayMode}
-              onResetPreferences={resetPreferences}
-              isMaximized={isMaximized}
-              onToggleMaximize={signedOut ? undefined : handleToggleMaximize}
-            />
-          ) : null}
-        </Suspense>
+        {preferencesDrawerNode}
       </TooltipProvider>
     </MotionConfig>
   );
