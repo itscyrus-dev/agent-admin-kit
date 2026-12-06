@@ -88,24 +88,27 @@ All visual tokens live in `web/src/index.css` and `web/src/lib/themePalettes.ts`
 
 ## 5. Component Reuse & Kit Matrix
 
-Always compose from `web/src/components/kit/` and `web/src/components/ui/` before writing custom elements.
+Always compose from `web/src/components/kit/` and `web/src/components/ui/` before writing custom elements. For full scenario decision tables and copy-paste recipes, read [`docs/COMPONENT_KIT.md`](docs/COMPONENT_KIT.md).
 
 ### 5.1 Admin Kit (`web/src/components/kit/`)
 
 - **Data Tables**: `DataTable` + `createDataTableColumnHelper` (`web/src/components/kit/dataTableConfig.ts`) + `DataTablePagination` + `DataTableColumnSettings` (`web/src/components/kit/DataTableColumnSettings.tsx`).
-  - For hierarchical tree tables (e.g., `SystemDepartmentsPage`, `SystemMenusPage`, `SystemDictsPage`), use `Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell` from `web/src/components/ui/table.tsx` (`<th scope="row">` inside `TableRow` is permitted for accessible row headers).
+  - For hierarchical tree tables (e.g., `SystemDepartmentsPage`, `SystemMenusPage`, `SystemDictsPage`), use `Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell` from `web/src/components/ui/table.tsx` (`<th scope="row">` inside `TableRow` is permitted for accessible row headers; sticky `TableHeader` uses `shadow-[0_1px_0_var(--border)] [&_tr]:border-b-0`).
   - **NEVER** use raw `<table>`, `<thead>`, `<tbody>`, `<tr>`, or `<td>` elements in `web/src/pages/**`.
 - **Search & Filter Bars**: `CrudSearchForm` + `CrudSearchSelect` (`web/src/components/kit/CrudSearchForm.tsx`).
+- **Charts Kit**: `AreaTrendChart`, `BarComparisonChart`, `LineTrendChart`, `DonutPieChart`, `RadarMetricChart`, and `RadialProgressChart` (`web/src/components/kit/ChartsKit.tsx`, all synced automatically to `--chart-1..5` across all 12 built-in palettes).
+- **Schema-Driven Forms & Composite Inputs**: `SchemaForm` (`web/src/components/kit/SchemaForm.tsx`), `Combobox` (`web/src/components/kit/Combobox.tsx`), `TagInput` (`web/src/components/kit/TagInput.tsx`), `KeyValueEditor` (`web/src/components/kit/KeyValueEditor.tsx`), and `IconPicker` / `DynamicIcon` (`web/src/components/kit/IconPicker.tsx`, backed by `web/src/lib/iconRegistry.ts`).
 - **Create / Edit Overlays**: `CrudModal` (`web/src/components/kit/CrudModal.tsx`, defaults to `presentation="drawer"`, supports `"dialog"`).
+- **Row & Toolbar Actions**: `ActionGroup` (`web/src/components/kit/ActionGroup.tsx`, built-in Casbin `useAccess`, `Popconfirm`/`ConfirmDialog`, and overflow `DropdownMenu`).
 - **Confirmations**: `ConfirmDialog` (`web/src/components/kit/ConfirmDialog.tsx`) or `Popconfirm` (`web/src/components/kit/Popconfirm.tsx`).
-- **Status Pills**: `StatusBadge` (`web/src/components/kit/StatusBadge.tsx`, `status="active"|"disabled"`, `tone="default"|"success"|"warning"|"danger"|"accent"`).
+- **Display, Workflow & Layout**: `PageHeader` (`web/src/components/kit/PageHeader.tsx`), `StatCard` (`web/src/components/kit/StatCard.tsx`), `CountTo` (`web/src/components/kit/CountTo.tsx`), `DescriptionList` (`web/src/components/kit/DescriptionList.tsx`), `EllipsisText` (`web/src/components/kit/EllipsisText.tsx`), `CopyButton` / `CopyableText` (`web/src/components/kit/CopyButton.tsx`), `StepIndicator` (`web/src/components/kit/StepIndicator.tsx`), `Timeline` (`web/src/components/kit/Timeline.tsx`), `JsonViewer` (`web/src/components/kit/JsonViewer.tsx`), and `StatusBadge` (`web/src/components/kit/StatusBadge.tsx`, `status="active"|"disabled"`, `tone="default"|"success"|"warning"|"danger"|"accent"`).
 - **File Uploads**: `FileUploader` (`web/src/components/kit/FileUploader.tsx`), bounded by `UPLOAD_MAX_SIZE_BYTES` and `UPLOAD_ALLOWED_MIME_TYPES` in `shared/upload.ts`.
-- **RBAC Permission Picker**: `PermissionTree` (`web/src/components/kit/PermissionTree.tsx`).
+- **RBAC Permission Picker**: `PermissionTree` (`web/src/components/kit/PermissionTree.tsx`, supports `fillHeight` inside drawers).
 - Barrel exports live in `web/src/components/kit/index.ts`.
 
 ### 5.2 Base UI Primitives (`web/src/components/ui/`)
 
-Reuse `Button`, `Input`, `InputGroup`, `Select`, `Textarea`, `Switch`, `Table`, `Badge`, `Card`, `Dialog`, `Sheet`, `Tabs`, `Tooltip`, `Skeleton`, `Spinner`, `Empty`, `Alert`, `Field`, `Label`, `DropdownMenu`, `Breadcrumb`, `Command`, `Progress`, `Separator`, `Avatar`, `Kbd`, `Chart`, and `Sidebar`.
+Reuse `Button`, `Input`, `InputGroup`, `InputOTP`, `Select`, `Textarea`, `Checkbox`, `RadioGroup`, `Switch`, `Slider`, `ToggleGroup`, `Table`, `Badge`, `Card`, `Dialog`, `Sheet`, `Popover`, `HoverCard`, `ContextMenu`, `Accordion`, `Collapsible`, `ScrollArea`, `Tabs`, `Tooltip`, `Skeleton`, `Spinner`, `Empty`, `Alert`, `Field`, `Label`, `DropdownMenu`, `Breadcrumb`, `Command`, `Progress`, `Separator`, `Avatar`, `Kbd`, `Chart`, and `Sidebar`.
 
 - **NEVER** use raw `<select>` or `<textarea>` elements in `web/src/pages/**`; always use `Select` / `CrudSearchSelect` and `Textarea`.
 
