@@ -1,4 +1,5 @@
 import {
+  IconCopy,
   IconDeviceDesktop,
   IconHelpCircle,
   IconMinus,
@@ -34,6 +35,7 @@ import {
   type ThemeRadius,
 } from '@/hooks/useThemeMode';
 import { useI18n, type Locale } from '@/i18n';
+import { formatAppPreferencesSnippet } from '@/lib/appPreferences';
 import { THEME_PALETTES } from '@/lib/themePalettes';
 import { cn } from '@/lib/utils';
 
@@ -112,6 +114,37 @@ export function PreferencesDrawer({
       title: t('preferences.resetToast'),
       duration: 2400,
     });
+  };
+
+  const handleCopyConfig = async () => {
+    const snippet = formatAppPreferencesSnippet({
+      enablePreferencesDrawer: false,
+      allowThemeToggle: true,
+      theme: themePreference,
+      palette,
+      radius,
+      fontSize,
+      darkSidebar,
+      darkHeader,
+      colorWeak,
+      grayMode,
+    });
+    try {
+      await navigator.clipboard.writeText(snippet);
+      showToast({
+        variant: 'success',
+        placement: 'top-right',
+        title: t('preferences.copyConfigToast'),
+        duration: 3200,
+      });
+    } catch {
+      showToast({
+        variant: 'error',
+        placement: 'top-right',
+        title: t('preferences.copyConfigFailed'),
+        duration: 2600,
+      });
+    }
   };
 
   return (
@@ -610,7 +643,7 @@ export function PreferencesDrawer({
           </div>
         </Tabs>
 
-        <SheetFooter className="border-t border-border px-5 py-3">
+        <SheetFooter className="grid grid-cols-2 gap-2.5 border-t border-border px-5 py-3">
           <Button
             type="button"
             variant="outline"
@@ -620,6 +653,16 @@ export function PreferencesDrawer({
           >
             <IconRotate aria-hidden="true" data-icon="inline-start" />
             {t('preferences.reset')}
+          </Button>
+          <Button
+            type="button"
+            onClick={() => {
+              void handleCopyConfig();
+            }}
+            className="w-full rounded-xl"
+          >
+            <IconCopy aria-hidden="true" data-icon="inline-start" />
+            {t('preferences.copyConfig')}
           </Button>
         </SheetFooter>
       </SheetContent>

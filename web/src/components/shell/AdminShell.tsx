@@ -17,6 +17,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { useShellShortcuts } from '@/hooks/useShellShortcuts';
 import { useThemeMode } from '@/hooks/useThemeMode';
 import { useI18n } from '@/i18n';
+import { APP_PREFERENCES } from '@/lib/appPreferences';
 import { DEFAULT_VIEW, NAV_ITEMS } from '@/lib/navigation';
 import {
   closeOpenTabs,
@@ -338,8 +339,15 @@ export function AdminShell({
                 roleBadge={roleBadge}
                 onSelectView={handleSelectView}
                 onRefresh={onRefresh}
-                onCycleTheme={cycleThemePreference}
-                onOpenPreferences={openPreferences}
+                onCycleTheme={
+                  APP_PREFERENCES.enablePreferencesDrawer ||
+                  APP_PREFERENCES.allowThemeToggle
+                    ? cycleThemePreference
+                    : undefined
+                }
+                onOpenPreferences={
+                  APP_PREFERENCES.enablePreferencesDrawer ? openPreferences : undefined
+                }
                 onOpenSearch={openSearch}
                 onOpenLock={openLockDialog}
                 onSignOut={handleSignOut}
@@ -398,7 +406,12 @@ export function AdminShell({
               onChangeFilters={onChangeFilters}
               onResetFilters={onResetFilters}
               onRefresh={onRefresh}
-              onCycleTheme={cycleThemePreference}
+              onCycleTheme={
+                APP_PREFERENCES.enablePreferencesDrawer ||
+                APP_PREFERENCES.allowThemeToggle
+                  ? cycleThemePreference
+                  : undefined
+              }
               onOpenLock={openLockDialog}
               onToggleMaximize={handleToggleMaximize}
               onCopyLink={handleCopyLink}
@@ -426,13 +439,20 @@ export function AdminShell({
             <LazyLoginPage
               defaultAccount={rememberedAccount}
               themePreference={themePreference}
-              onCycleTheme={cycleThemePreference}
-              onOpenPreferences={openPreferences}
+              onCycleTheme={
+                APP_PREFERENCES.enablePreferencesDrawer ||
+                APP_PREFERENCES.allowThemeToggle
+                  ? cycleThemePreference
+                  : undefined
+              }
+              onOpenPreferences={
+                APP_PREFERENCES.enablePreferencesDrawer ? openPreferences : undefined
+              }
               onLogin={handleLogin}
             />
           ) : null}
 
-          {preferencesMounted ? (
+          {APP_PREFERENCES.enablePreferencesDrawer && preferencesMounted ? (
             <LazyPreferencesDrawer
               open={preferencesOpen}
               onOpenChange={setPreferencesOpen}

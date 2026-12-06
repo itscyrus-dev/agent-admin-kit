@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  APP_PREFERENCES,
+  DEFAULT_FONT_SIZE,
+  DEFAULT_THEME_RADIUS,
+  MAX_FONT_SIZE,
+  MIN_FONT_SIZE,
+  THEME_RADIUS_OPTIONS,
+  type ThemeRadius,
+} from '@/lib/appPreferences';
+import {
   DEFAULT_THEME_PALETTE,
   isThemePaletteId,
   type ResolvedTheme,
@@ -8,15 +17,14 @@ import {
 } from '@/lib/themePalettes';
 
 export type ThemeMode = ResolvedTheme;
-export type { ThemePaletteId, ThemePreference };
-
-export const THEME_RADIUS_OPTIONS = ['0', '0.25', '0.5', '0.75', '1'] as const;
-export type ThemeRadius = (typeof THEME_RADIUS_OPTIONS)[number];
-
-export const DEFAULT_THEME_RADIUS: ThemeRadius = '0.75';
-export const DEFAULT_FONT_SIZE = 16;
-export const MIN_FONT_SIZE = 12;
-export const MAX_FONT_SIZE = 20;
+export type { ThemePaletteId, ThemePreference, ThemeRadius };
+export {
+  DEFAULT_FONT_SIZE,
+  DEFAULT_THEME_RADIUS,
+  MAX_FONT_SIZE,
+  MIN_FONT_SIZE,
+  THEME_RADIUS_OPTIONS,
+};
 
 const THEME_STORAGE_KEY = 'react-admin-theme';
 const PALETTE_STORAGE_KEY = 'react-admin-palette';
@@ -50,8 +58,14 @@ function getSystemTheme(): ResolvedTheme {
   return window.matchMedia(COLOR_SCHEME_QUERY).matches ? 'dark' : 'light';
 }
 
+const ALLOW_RUNTIME_APPEARANCE = APP_PREFERENCES.enablePreferencesDrawer;
+const ALLOW_RUNTIME_THEME =
+  APP_PREFERENCES.enablePreferencesDrawer || APP_PREFERENCES.allowThemeToggle;
+
 function readStoredPreference(): ThemePreference {
-  if (typeof window === 'undefined') return 'system';
+  if (!ALLOW_RUNTIME_THEME || typeof window === 'undefined') {
+    return APP_PREFERENCES.theme;
+  }
   try {
     const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
     if (saved === 'light' || saved === 'dark' || saved === 'system') {
@@ -60,11 +74,13 @@ function readStoredPreference(): ThemePreference {
   } catch {
     // Ignore storage failures in restricted contexts
   }
-  return 'system';
+  return APP_PREFERENCES.theme;
 }
 
 function readStoredPalette(): ThemePaletteId {
-  if (typeof window === 'undefined') return DEFAULT_THEME_PALETTE;
+  if (!ALLOW_RUNTIME_APPEARANCE || typeof window === 'undefined') {
+    return APP_PREFERENCES.palette;
+  }
   try {
     const saved = window.localStorage.getItem(PALETTE_STORAGE_KEY);
     if (isThemePaletteId(saved)) {
@@ -73,11 +89,13 @@ function readStoredPalette(): ThemePaletteId {
   } catch {
     // Ignore storage failures in restricted contexts
   }
-  return DEFAULT_THEME_PALETTE;
+  return APP_PREFERENCES.palette;
 }
 
 function readStoredRadius(): ThemeRadius {
-  if (typeof window === 'undefined') return DEFAULT_THEME_RADIUS;
+  if (!ALLOW_RUNTIME_APPEARANCE || typeof window === 'undefined') {
+    return APP_PREFERENCES.radius;
+  }
   try {
     const saved = window.localStorage.getItem(RADIUS_STORAGE_KEY);
     if (isThemeRadius(saved)) {
@@ -86,11 +104,13 @@ function readStoredRadius(): ThemeRadius {
   } catch {
     // Ignore storage failures
   }
-  return DEFAULT_THEME_RADIUS;
+  return APP_PREFERENCES.radius;
 }
 
 function readStoredFontSize(): number {
-  if (typeof window === 'undefined') return DEFAULT_FONT_SIZE;
+  if (!ALLOW_RUNTIME_APPEARANCE || typeof window === 'undefined') {
+    return clampFontSize(APP_PREFERENCES.fontSize);
+  }
   try {
     const raw = window.localStorage.getItem(FONT_SIZE_STORAGE_KEY);
     if (raw !== null) {
@@ -99,16 +119,19 @@ function readStoredFontSize(): number {
   } catch {
     // Ignore storage failures
   }
-  return DEFAULT_FONT_SIZE;
+  return clampFontSize(APP_PREFERENCES.fontSize);
 }
 
-function readStoredBoolean(key: string): boolean {
-  if (typeof window === 'undefined') return false;
+function readStoredBoolean(key: string, fallback: boolean): boolean {
+  if (!ALLOW_RUNTIME_APPEARANCE || typeof window === 'undefined') return fallback;
   try {
-    return window.localStorage.getItem(key) === 'true';
+    const raw = window.localStorage.getItem(key);
+    if (raw === 'true') return true;
+    if (raw === 'false') return false;
   } catch {
-    return false;
+    // Ignore storage failures
   }
+  return fallback;
 }
 
 function writeStorage(key: string, value: string): void {
@@ -171,16 +194,16 @@ export function useThemeMode() {
   const [radius, setRadiusState] = useState<ThemeRadius>(readStoredRadius);
   const [fontSize, setFontSizeState] = useState<number>(readStoredFontSize);
   const [darkSidebar, setDarkSidebarState] = useState<boolean>(() =>
-    readStoredBoolean(DARK_SIDEBAR_STORAGE_KEY),
+    readStoredBoolean(DARK_SIDEBAR_STORAGE_KEY, APP_PREFERENCES.darkSidebar),
   );
   const [darkHeader, setDarkHeaderState] = useState<boolean>(() =>
-    readStoredBoolean(DARK_HEADER_STORAGE_KEY),
+    readStoredBoolean(DARK_HEADER_STORAGE_KEY, APP_PREFERENCES.darkHeader),
   );
   const [colorWeak, setColorWeakState] = useState<boolean>(() =>
-    readStoredBoolean(COLOR_WEAK_STORAGE_KEY),
+    readStoredBoolean(COLOR_WEAK_STORAGE_KEY, APP_PREFERENCES.colorWeak),
   );
   const [grayMode, setGrayModeState] = useState<boolean>(() =>
-    readStoredBoolean(GRAY_MODE_STORAGE_KEY),
+    readStoredBoolean(GRAY_MODE_STORAGE_KEY, APP_PREFERENCES.grayMode),
   );
 
   const theme: ResolvedTheme =
@@ -219,33 +242,53 @@ export function useThemeMode() {
     };
 
     const handleStorage = (event: StorageEvent) => {
-      if (event.key === THEME_STORAGE_KEY) {
+      if (event.key === THEME_STORAGE_KEY && ALLOW_RUNTIME_THEME) {
         const next = event.newValue;
         setThemePreferenceState(
-          next === 'light' || next === 'dark' || next === 'system' ? next : 'system',
+          next === 'light' || next === 'dark' || next === 'system'
+            ? next
+            : APP_PREFERENCES.theme,
         );
+      } else if (!ALLOW_RUNTIME_APPEARANCE) {
+        return;
       } else if (event.key === PALETTE_STORAGE_KEY) {
         setPaletteState(
-          isThemePaletteId(event.newValue) ? event.newValue : DEFAULT_THEME_PALETTE,
+          isThemePaletteId(event.newValue) ? event.newValue : APP_PREFERENCES.palette,
         );
       } else if (event.key === RADIUS_STORAGE_KEY) {
         setRadiusState(
-          isThemeRadius(event.newValue) ? event.newValue : DEFAULT_THEME_RADIUS,
+          isThemeRadius(event.newValue) ? event.newValue : APP_PREFERENCES.radius,
         );
       } else if (event.key === FONT_SIZE_STORAGE_KEY) {
         setFontSizeState(
           event.newValue !== null
             ? clampFontSize(Number(event.newValue))
-            : DEFAULT_FONT_SIZE,
+            : clampFontSize(APP_PREFERENCES.fontSize),
         );
       } else if (event.key === DARK_SIDEBAR_STORAGE_KEY) {
-        setDarkSidebarState(event.newValue === 'true');
+        setDarkSidebarState(
+          event.newValue === null
+            ? APP_PREFERENCES.darkSidebar
+            : event.newValue === 'true',
+        );
       } else if (event.key === DARK_HEADER_STORAGE_KEY) {
-        setDarkHeaderState(event.newValue === 'true');
+        setDarkHeaderState(
+          event.newValue === null
+            ? APP_PREFERENCES.darkHeader
+            : event.newValue === 'true',
+        );
       } else if (event.key === COLOR_WEAK_STORAGE_KEY) {
-        setColorWeakState(event.newValue === 'true');
+        setColorWeakState(
+          event.newValue === null
+            ? APP_PREFERENCES.colorWeak
+            : event.newValue === 'true',
+        );
       } else if (event.key === GRAY_MODE_STORAGE_KEY) {
-        setGrayModeState(event.newValue === 'true');
+        setGrayModeState(
+          event.newValue === null
+            ? APP_PREFERENCES.grayMode
+            : event.newValue === 'true',
+        );
       }
     };
 
@@ -308,14 +351,14 @@ export function useThemeMode() {
   }, []);
 
   const resetPreferences = useCallback(() => {
-    setThemePreference('system');
-    setPalette(DEFAULT_THEME_PALETTE);
-    setRadius(DEFAULT_THEME_RADIUS);
-    setFontSize(DEFAULT_FONT_SIZE);
-    setDarkSidebar(false);
-    setDarkHeader(false);
-    setColorWeak(false);
-    setGrayMode(false);
+    setThemePreference(APP_PREFERENCES.theme);
+    setPalette(APP_PREFERENCES.palette);
+    setRadius(APP_PREFERENCES.radius);
+    setFontSize(APP_PREFERENCES.fontSize);
+    setDarkSidebar(APP_PREFERENCES.darkSidebar);
+    setDarkHeader(APP_PREFERENCES.darkHeader);
+    setColorWeak(APP_PREFERENCES.colorWeak);
+    setGrayMode(APP_PREFERENCES.grayMode);
   }, [
     setColorWeak,
     setDarkHeader,
@@ -328,14 +371,14 @@ export function useThemeMode() {
   ]);
 
   const hasCustomPreferences =
-    themePreference !== 'system' ||
-    palette !== DEFAULT_THEME_PALETTE ||
-    radius !== DEFAULT_THEME_RADIUS ||
-    fontSize !== DEFAULT_FONT_SIZE ||
-    darkSidebar ||
-    darkHeader ||
-    colorWeak ||
-    grayMode;
+    themePreference !== APP_PREFERENCES.theme ||
+    palette !== APP_PREFERENCES.palette ||
+    radius !== APP_PREFERENCES.radius ||
+    fontSize !== clampFontSize(APP_PREFERENCES.fontSize) ||
+    darkSidebar !== APP_PREFERENCES.darkSidebar ||
+    darkHeader !== APP_PREFERENCES.darkHeader ||
+    colorWeak !== APP_PREFERENCES.colorWeak ||
+    grayMode !== APP_PREFERENCES.grayMode;
 
   return {
     theme,

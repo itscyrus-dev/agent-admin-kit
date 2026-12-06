@@ -37,7 +37,7 @@ export interface GlobalSearchDialogProps {
   onChangeFilters: (patch: Partial<DashboardFilters>) => void;
   onResetFilters: () => void;
   onRefresh: () => void;
-  onCycleTheme: () => void;
+  onCycleTheme?: () => void;
   onOpenLock: () => void;
   onToggleMaximize: () => void;
   onCopyLink: () => void;
@@ -118,6 +118,7 @@ const VIEW_KEYWORDS: Record<DashboardView, string[]> = {
     '数据字典',
     '枚举',
   ],
+  // <demos-only>
   components: ['components', 'kit', 'ui', 'hub', 'demo', '组件', '组件总览', '组件库'],
   'kit-forms': [
     'form',
@@ -217,6 +218,7 @@ const VIEW_KEYWORDS: Record<DashboardView, string[]> = {
     '角色切换',
     '鉴权',
   ],
+  // </demos-only>
 };
 
 export function GlobalSearchDialog({

@@ -47,12 +47,13 @@
 
 1. 如果当前目录还没有该项目代码，请先克隆仓库并执行 pnpm install 安装依赖；如果已经在项目目录中，请先检查依赖和本地环境是否就绪。
 2. 编写任何代码前，必须先完整阅读仓库根目录的 AGENTS.md 和 docs/COMPONENT_KIT.md，严格遵守其中的目录边界（shared / server / web）、语义化设计 Token、组件复用规范（优先使用 @/components/kit 与 @/components/ui）、Casbin RBAC 权限控制与中英文 i18n 一致性要求。
-3. 严禁写死颜色值或 Tailwind 原色类、严禁使用原生 table/select/textarea/alert/confirm、严禁引入 lucide-react 或绕过 web/src/lib/http.ts 直接调用 fetch。
-4. 新增或修改业务模块时，按「shared 共享契约 -> server 路由、Casbin 权限与数据库迁移 -> web 接口服务与中英文 i18n -> 页面组件与侧边栏路由挂载」的顺序交付完整全栈闭环。
-5. 每次完成改动后，必须执行 pnpm check && pnpm build，确保类型检查、ESLint、代码格式、架构规范门禁与测试全部通过，然后启动服务供我预览。
+3. 初始化正式业务项目时：（a）如果我需要去掉内置案例页面，先执行 `pnpm clean:demos`（仅删除演示案例，完整保留系统管理与组件库）；（b）根据我的偏好选定一套固定外观（主题模式、配色、圆角、字体大小、深色侧栏/顶栏），写入 `web/src/lib/appPreferences.ts` 并将 `enablePreferencesDrawer` 设为 `false`（或通过 `pnpm clean:demos --brand "..." --palette ... --radius ... --font-size ... --lock-preferences` 一步完成），让正常使用时直接应用固定外观、隐藏设置抽屉。
+4. 严禁写死颜色值或 Tailwind 原色类、严禁使用原生 table/select/textarea/alert/confirm、严禁引入 lucide-react 或绕过 web/src/lib/http.ts 直接调用 fetch。
+5. 新增或修改业务模块时，按「shared 共享契约 -> server 路由、Casbin 权限与数据库迁移 -> web 接口服务与中英文 i18n -> 页面组件与侧边栏路由挂载」的顺序交付完整全栈闭环。
+6. 每次完成改动后，必须执行 pnpm check && pnpm build，确保类型检查、ESLint、代码格式、架构规范门禁与测试全部通过，然后启动服务供我预览。
 
 请先确认项目环境已就绪，然后严格按以上规范帮我实现以下需求：
-[在这里写你的业务需求，例如：新增一个带筛选、服务端分页、CSV 导出、新建/编辑抽屉和权限控制的「订单管理」全栈模块]
+[在这里写你的业务需求与外观偏好，例如：清理演示案例，固定为钴蓝主题 + 0.5rem 圆角 + 14px 字体，并新增一个带筛选、服务端分页、CSV 导出、新建/编辑抽屉和权限控制的「订单管理」全栈模块]
 ```
 
 ## 面向 AI Agent 的工程体系
@@ -122,6 +123,29 @@ pnpm dev
 - **前端（`web/`）**：`http://127.0.0.1:5173`（自动代理 `/api` → `http://127.0.0.1:4000`）
 - **后端 API（`server/`）**：`http://127.0.0.1:4000/api/v1`
 
+### 一键转为极简模板（清理内置演示案例）
+
+仓库默认自带「组件与演示」系列案例页（`web/src/pages/demos/`），方便开发前直观预览组件和图表效果。真正开始业务项目时，只需一条命令即可彻底剥离全部演示页面、演示菜单、演示权限码与演示词条，同时**完整保留** `@/components/kit` 与 `@/components/ui` 全部组件库、仪表盘、系统管理、Casbin RBAC 与 `AGENTS.md` 规范：
+
+```bash
+# 仅预览将清理的文件（不修改任何代码）
+pnpm clean:demos --dry-run
+
+# 一键清理所有演示页面与路由
+pnpm clean:demos
+
+# 可选：一步完成清理演示 + 改品牌名 + 固定主题/配色/圆角/字体并隐藏设置抽屉
+pnpm clean:demos \
+  --brand "我的管理后台" \
+  --theme light \
+  --palette cobalt \
+  --radius 0.5 \
+  --font-size 14 \
+  --lock-preferences
+```
+
+> **固定全局外观（`web/src/lib/appPreferences.ts`）**：如果想先在界面里直观挑效果，打开右上角「偏好设置」调好主题、配色、圆角与字体后，点击底部**「复制固定配置」**并粘贴到 [`web/src/lib/appPreferences.ts`](web/src/lib/appPreferences.ts)（`enablePreferencesDrawer: false`），即可隐藏设置入口并在首屏直接生效。
+
 ### 一键 Docker 启动（PostgreSQL + API + Web）
 
 启动包含 PostgreSQL 17、自动迁移、演示数据、Hono API 和 Vite 前端的开发环境。
@@ -154,6 +178,10 @@ pnpm docker:up
 生产环境经 Nginx 发布 Web 和 API，默认端口为 `WEB_PORT=8080`。在入口代理配置 HTTPS。API 与 PostgreSQL 通过 Compose 内网通信。服务启动前会校验 JWT 密钥和数据库配置。
 
 升级时，仍使用原始演示密码的种子账号会被停用。如果现有部署缺少已设置独立密码的超级管理员，升级前请配置初始管理员。旧 JWT 需要重新登录。旧上传记录保留元数据，之前未保存的文件正文需要重新上传。
+
+### 后端开发工具
+
+使用 `pnpm key:generate` 生成 JWT 密钥，使用 `pnpm make:crud order-items` 生成后端 CRUD。后台任务可选 BullMQ + Redis 或 pg-boss + PostgreSQL，支持独立 Worker、定时调度和可选的 PostgreSQL 读副本。 [后端开发工具](docs/BACKEND_TOOLING.md)
 
 ### 数据库迁移（`server/db/migrations/`）
 
@@ -196,6 +224,7 @@ DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/react_admin pnpm db:m
 | `pnpm format`            | 使用 Prettier 格式化全仓代码                                                         |
 | `pnpm format:check`      | 校验代码格式一致性                                                                   |
 | `pnpm check:conventions` | 运行 AI 设计 Token、层级边界、i18n 对称性、响应封装与规范完整性自动化门禁            |
+| `pnpm clean:demos`       | 一键清理内置演示页面与路由转为极简模板（支持 `--dry-run` 与 `--brand "名称"`）       |
 | `pnpm release:notes`     | 根据 Git 提交历史生成全英文结构化 Release Notes 与 `changes.json`                    |
 | `pnpm test`              | 运行自动化规范与发版日志单元测试（`tests/*.test.ts`）                                |
 | `pnpm check`             | 完整质量门禁（`typecheck` + `lint` + `format:check` + `check:conventions` + `test`） |

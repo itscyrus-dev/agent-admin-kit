@@ -24,10 +24,12 @@ export const zhCN: MessageDictionary = {
   'nav.group.management': '系统管理',
   'nav.group.dashboard': '仪表盘',
   'nav.group.system': '系统管理',
+  // <demos-only>
   'nav.group.demos': '组件与演示',
   'nav.subGroup.forms': '表单与输入',
   'nav.subGroup.data': '数据与图表',
   'nav.subGroup.feedback': '交互与上传',
+  // </demos-only>
   'nav.overview.label': '概览',
   'nav.overview.title': '运营总览',
   'nav.analytics.label': '分析',
@@ -48,6 +50,7 @@ export const zhCN: MessageDictionary = {
   'nav.system-departments.title': '组织架构与部门管理',
   'nav.system-dicts.label': '数据字典',
   'nav.system-dicts.title': '系统数据字典',
+  // <demos-only>
   'nav.components.label': '组件总览',
   'nav.components.title': '组件套件与使用模式总览',
   'nav.kit-forms.label': '声明式表单',
@@ -66,6 +69,7 @@ export const zhCN: MessageDictionary = {
   'nav.kit-upload.title': '多文件拖拽上传与预览',
   'nav.access-demo.label': '权限演示',
   'nav.access-demo.title': 'RBAC 与 Casbin 权限演练场',
+  // </demos-only>
 
   // Sidebar & TopBar
   'sidebar.primaryLabel': '主导航',
@@ -105,6 +109,10 @@ export const zhCN: MessageDictionary = {
   'preferences.subtitle': '自定义偏好设置 & 实时预览',
   'preferences.reset': '恢复默认设置',
   'preferences.resetToast': '已恢复默认偏好设置',
+  'preferences.copyConfig': '复制固定配置',
+  'preferences.copyConfigToast':
+    '已复制配置，粘贴到 web/src/lib/appPreferences.ts 即可固定生效并隐藏设置抽屉',
+  'preferences.copyConfigFailed': '复制配置失败，请检查剪贴板权限',
   'preferences.tab.appearance': '外观',
   'preferences.tab.general': '通用',
   'preferences.tab.shortcuts': '快捷键',
@@ -756,6 +764,7 @@ export const zhCN: MessageDictionary = {
   'sysDicts.color.danger': '危险红',
   'sysDicts.color.accent': '强调灰',
 
+  // <demos-only>
   // Components Kit Demo
   'kitDemo.title': '通用组件与模式库',
   'kitDemo.subtitle':
@@ -856,4 +865,5 @@ export const zhCN: MessageDictionary = {
   'accessDemo.superOnlyBanner': '仅超级管理员（super）可见',
   'accessDemo.adminBanner': '超级管理员与运营管理员（super / admin）可见',
   'accessDemo.allRolesBanner': '所有已登录角色（super / admin / viewer）均可见',
+  // </demos-only>
 };

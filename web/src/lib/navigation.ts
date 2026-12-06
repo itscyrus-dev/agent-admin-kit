@@ -1,32 +1,38 @@
 import {
-  IconAdjustments,
-  IconBellRinging,
   IconBook2,
   IconBuildingCommunity,
-  IconChartArea,
   IconChartBar,
-  IconComponents,
-  IconForms,
   IconHome,
-  IconKey,
   IconLayoutDashboard,
-  IconLayoutGrid,
   IconLayoutList,
-  IconListDetails,
   IconListTree,
-  IconPuzzle,
   IconSettings,
   IconShieldLock,
+  IconUsers,
+  // <demos-only>
+  IconAdjustments,
+  IconBellRinging,
+  IconChartArea,
+  IconComponents,
+  IconForms,
+  IconKey,
+  IconLayoutGrid,
+  IconListDetails,
+  IconPuzzle,
   IconTable,
   IconUpload,
-  IconUsers,
+  // </demos-only>
   type Icon,
 } from '@tabler/icons-react';
 import type { PermissionCode } from '@shared/auth';
 import type { DashboardView } from '@shared/dashboard';
 
+// <demos-only:replace with="export type NavGroup = 'dashboard' | 'system';">
 export type NavGroup = 'dashboard' | 'system' | 'demos';
+// </demos-only:replace>
+// <demos-only:replace with="export type NavSubGroup = never;">
 export type NavSubGroup = 'forms' | 'data' | 'feedback';
+// </demos-only:replace>
 export type NavGroupLabelKey = `nav.group.${NavGroup}`;
 export type NavSubGroupLabelKey = `nav.subGroup.${NavSubGroup}`;
 export type NavLabelKey = `nav.${DashboardView}.label`;
@@ -70,14 +76,17 @@ export const NAV_GROUPS: readonly NavGroupConfig[] = [
     labelKey: 'nav.group.system',
     icon: IconSettings,
   },
+  // <demos-only>
   {
     id: 'demos',
     labelKey: 'nav.group.demos',
     icon: IconComponents,
   },
+  // </demos-only>
 ] as const;
 
 export const NAV_SUB_GROUPS: readonly NavSubGroupConfig[] = [
+  // <demos-only>
   {
     id: 'forms',
     group: 'demos',
@@ -96,6 +105,7 @@ export const NAV_SUB_GROUPS: readonly NavSubGroupConfig[] = [
     labelKey: 'nav.subGroup.feedback',
     icon: IconBellRinging,
   },
+  // </demos-only>
 ] as const;
 
 export const NAV_ITEMS: readonly NavItemConfig[] = [
@@ -183,6 +193,7 @@ export const NAV_ITEMS: readonly NavItemConfig[] = [
     icon: IconBook2,
     permission: 'system:dict:read',
   },
+  // <demos-only>
   {
     id: 'components',
     labelKey: 'nav.components.label',
@@ -298,6 +309,7 @@ export const NAV_ITEMS: readonly NavItemConfig[] = [
     icon: IconKey,
     permission: 'demo:access:view',
   },
+  // </demos-only>
 ] as const;
 
 const VALID_VIEWS = new Set<string>(NAV_ITEMS.map((item) => item.id));

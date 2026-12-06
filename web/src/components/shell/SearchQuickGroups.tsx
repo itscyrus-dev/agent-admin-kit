@@ -30,7 +30,7 @@ interface SearchQuickGroupsProps {
   onChangeFilters: (patch: Partial<DashboardFilters>) => void;
   onResetFilters: () => void;
   onRefresh: () => void;
-  onCycleTheme: () => void;
+  onCycleTheme?: () => void;
   onOpenLock: () => void;
   onToggleMaximize: () => void;
   onCopyLink: () => void;
@@ -71,14 +71,16 @@ export function SearchQuickGroups({
           <IconReload aria-hidden="true" />
           <span>{t('topbar.refreshData')}</span>
         </CommandItem>
-        <CommandItem
-          value="toggle theme light dark system 浅色 深色 跟随系统 appearance 主题"
-          onSelect={() => onRun(onCycleTheme)}
-        >
-          <NextThemeIcon aria-hidden="true" />
-          <span>{nextThemeLabel}</span>
-          <CommandShortcut>{t(`theme.mode.${themePreference}`)}</CommandShortcut>
-        </CommandItem>
+        {onCycleTheme ? (
+          <CommandItem
+            value="toggle theme light dark system 浅色 深色 跟随系统 appearance 主题"
+            onSelect={() => onRun(onCycleTheme)}
+          >
+            <NextThemeIcon aria-hidden="true" />
+            <span>{nextThemeLabel}</span>
+            <CommandShortcut>{t(`theme.mode.${themePreference}`)}</CommandShortcut>
+          </CommandItem>
+        ) : null}
         <CommandItem
           value={`language locale switch ${nextLocaleOption.nativeLabel} ${nextLocaleOption.id} 语言 中文 english`}
           onSelect={() => onRun(() => setLocale(nextLocaleOption.id))}

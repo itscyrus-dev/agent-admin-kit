@@ -1,10 +1,26 @@
 import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
+import { APP_PREFERENCES } from './web/src/lib/appPreferences';
 
 const ROOT_DIR = import.meta.dirname;
 const WEB_DIR = path.resolve(ROOT_DIR, './web');
+
+function injectAppPreferencesPlugin(): Plugin {
+  return {
+    name: 'agent-admin-kit-app-preferences',
+    transformIndexHtml() {
+      return [
+        {
+          tag: 'script',
+          injectTo: 'head-prepend',
+          children: `window.__APP_PREFERENCES__ = ${JSON.stringify(APP_PREFERENCES)};`,
+        },
+      ];
+    },
+  };
+}
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, ROOT_DIR, '');
@@ -24,7 +40,7 @@ export default defineConfig(({ mode }) => {
   return {
     root: WEB_DIR,
     envDir: ROOT_DIR,
-    plugins: [react(), tailwindcss()],
+    plugins: [injectAppPreferencesPlugin(), react(), tailwindcss()],
     define: {
       'import.meta.env.VITE_DEMO_MODE': JSON.stringify(
         mode === 'development' && (process.env.DEMO_MODE ?? env.DEMO_MODE) !== '0'
@@ -68,8 +84,13 @@ export default defineConfig(({ mode }) => {
                 priority: 25,
               },
               {
+                name: 'chart-math-vendor',
+                test: /node_modules\/(d3-[^/]+|victory-vendor)\//,
+                priority: 21,
+              },
+              {
                 name: 'recharts-vendor',
-                test: /node_modules\/(recharts|d3-[^/]+|victory-vendor|react-redux|@reduxjs)\//,
+                test: /node_modules\/(recharts|react-redux|@reduxjs)\//,
                 priority: 20,
               },
               {

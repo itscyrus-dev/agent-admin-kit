@@ -47,12 +47,13 @@ Use the open-source full-stack admin template https://github.com/itscyrus-dev/ag
 
 1. If this workspace does not have the repository yet, clone it and run `pnpm install`; if it is already present, verify dependencies and environment setup first.
 2. Before writing any code, read `AGENTS.md` and `docs/COMPONENT_KIT.md` in full, and strictly follow all module boundaries (`shared/` / `server/` / `web/`), semantic design tokens, component reuse rules (prefer `@/components/kit` and `@/components/ui`), Casbin RBAC guards, and `en` / `zh-CN` i18n parity.
-3. Never use raw Tailwind palette colors, hardcoded hex colors, raw HTML `<table>`/`<select>`/`<textarea>`, `window.alert`/`confirm`, `lucide-react`, or raw `fetch()` outside `web/src/lib/http.ts`.
-4. Deliver every feature end-to-end in order: shared Zod contracts (`shared/`) -> Hono routes, Casbin guards & migrations (`server/`) -> typed API client & i18n (`web/src/lib/`, `web/src/i18n/`) -> pages & navigation (`web/src/pages/`, `web/src/App.tsx`).
-5. After making changes, always run `pnpm check && pnpm build` to verify TypeScript, ESLint, Prettier, automated convention gates, and tests all pass, then start the app so I can preview it.
+3. For a real business project: (a) if I want a clean starter without demo showcase pages, run `pnpm clean:demos`; (b) pick and **lock** a single fixed appearance configuration (theme mode, color palette, border radius, font size, dark sidebar/header) according to my preference in `web/src/lib/appPreferences.ts` with `enablePreferencesDrawer: false` (or via `pnpm clean:demos --brand "..." --palette ... --radius ... --font-size ... --lock-preferences`) so end users use the finalized UI directly without a runtime Preferences drawer.
+4. Never use raw Tailwind palette colors, hardcoded hex colors, raw HTML `<table>`/`<select>`/`<textarea>`, `window.alert`/`confirm`, `lucide-react`, or raw `fetch()` outside `web/src/lib/http.ts`.
+5. Deliver every feature end-to-end in order: shared Zod contracts (`shared/`) -> Hono routes, Casbin guards & migrations (`server/`) -> typed API client & i18n (`web/src/lib/`, `web/src/i18n/`) -> pages & navigation (`web/src/pages/`, `web/src/App.tsx`).
+6. After making changes, always run `pnpm check && pnpm build` to verify TypeScript, ESLint, Prettier, automated convention gates, and tests all pass, then start the app so I can preview it.
 
 First confirm the workspace is ready, then implement the following requirement strictly following all rules above:
-[Describe your requirement here, e.g. Add a full-stack "Order Management" module with filters, pagination, CSV export, create/edit drawer, and RBAC permissions]
+[Describe your requirement & preferred look here, e.g. Clean demo pages, lock Cobalt theme + 0.5rem radius + 14px font size, and add a full-stack "Order Management" module with filters, pagination, CSV export, create/edit drawer, and RBAC permissions]
 ```
 
 ## AI-Agent-First Architecture
@@ -122,6 +123,29 @@ pnpm dev
 - **Frontend (`web/`)**: `http://127.0.0.1:5173` (proxies `/api` → `http://127.0.0.1:4000`)
 - **Backend API (`server/`)**: `http://127.0.0.1:4000/api/v1`
 
+### Convert to a Minimal Starter (Remove Demo Pages)
+
+The repository includes interactive **Demos & Kit** showcase pages (`web/src/pages/demos/`) so you and your AI agent can preview every component and chart live. When you are ready to start a clean business project, strip all demo pages, demo routes, demo permissions, and demo i18n keys in one command while keeping all reusable `@/components/kit` & `@/components/ui` components, system management modules, Casbin RBAC, and `AGENTS.md` intact:
+
+```bash
+# Preview changes without touching files
+pnpm clean:demos --dry-run
+
+# Remove all demo pages and routes
+pnpm clean:demos
+
+# Optional: remove demos, rename brand, and lock theme/palette/radius/font size in one step
+pnpm clean:demos \
+  --brand "My Admin" \
+  --theme light \
+  --palette cobalt \
+  --radius 0.5 \
+  --font-size 14 \
+  --lock-preferences
+```
+
+> **Visual preset locking (`web/src/lib/appPreferences.ts`)**: Prefer tuning visually first? Adjust theme, palette, radius, and font size in the top-right **Preferences** drawer, click **Copy Config**, and paste into [`web/src/lib/appPreferences.ts`](web/src/lib/appPreferences.ts). Setting `enablePreferencesDrawer: false` hides the Settings drawer trigger and applies your chosen look directly on first paint.
+
 ### One-Click Docker Startup (PostgreSQL + API + Web)
 
 Start the development environment with PostgreSQL 17, automatic migrations, demo data, the Hono API, and the Vite frontend.
@@ -154,6 +178,10 @@ Set these variables in the environment used by `docker compose -f docker-compose
 The production stack exposes the app and API through Nginx on `WEB_PORT` (8080 by default). Terminate HTTPS at your ingress. The API and PostgreSQL containers communicate over the internal Compose network. Production requires PostgreSQL and checks signing configuration before listening.
 
 On upgrade, the API disables legacy seeded accounts that still use the original demo password. Set bootstrap credentials before upgrading a deployment that has no separately secured super administrator. Existing JWTs require a fresh sign-in. Older upload records still expose their metadata. Files whose bytes were never stored need to be uploaded again.
+
+### Backend Tooling
+
+Use `pnpm key:generate` for the JWT signing secret and `pnpm make:crud order-items` for a backend resource. The backend can also run BullMQ with Redis or pg-boss with PostgreSQL, with a separate worker and optional PostgreSQL read replica. [Backend tooling guide](docs/BACKEND_TOOLING.md)
 
 ### Database Migrations (`server/db/migrations/`)
 
@@ -196,6 +224,7 @@ The development commands enable demo seeding for a fresh store. Use `DEMO_MODE=0
 | `pnpm format`            | Format all files with Prettier                                                            |
 | `pnpm format:check`      | Verify formatting                                                                         |
 | `pnpm check:conventions` | Run automated AI design-token, boundary, i18n, envelope, and spec checks                  |
+| `pnpm clean:demos`       | Strip built-in demo pages/routes into a minimal starter (supports `--dry-run`, `--brand`) |
 | `pnpm release:notes`     | Generate structured English Markdown release notes and `changes.json` from git history    |
 | `pnpm test`              | Run convention & release-notes test suites (`tests/*.test.ts`)                            |
 | `pnpm check`             | Full verification gate (`typecheck`, `lint`, `format:check`, `check:conventions`, `test`) |
