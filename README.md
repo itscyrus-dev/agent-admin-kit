@@ -52,12 +52,14 @@ Built so different AI coding agents can ship consistent, accessible, policy-comp
   - **Menus**: Hierarchical `directory` / `menu` / `button` permission tree table with full CRUD.
   - **Departments**: Expandable organization tree with leads, emails, and member counts.
   - **Dictionaries**: Split master-detail enum types and badge-styled dictionary items.
-- **Reusable Common Component Kit (`web/src/components/kit/`)**:
+- **Reusable Common Component Kit (`web/src/components/kit/`, see [`docs/COMPONENT_KIT.md`](docs/COMPONENT_KIT.md))**:
+  - `SchemaForm` & `KeyValueEditor` (declarative typed form builder + dynamic key-value editor)
   - `DataTable`, `DataTablePagination` & `DataTableColumnSettings` (TanStack Table v9, sorting, search, column visibility/pinning/reordering, pagination)
   - `CrudSearchForm` & `CrudSearchSelect` (responsive collapsible search bar)
+  - `ActionGroup` (Casbin-aware inline row actions with automatic overflow dropdown & `Popconfirm`)
   - `CrudModal`, `ConfirmDialog` & `Popconfirm` (Radix Drawer/Dialog overlays with loading states and close guards)
-  - `FileUploader` (drag-and-drop multipart uploads wired to `/api/v1/uploads` with MIME/size validation, progress, image previews, and Casbin-gated deletion)
-  - `PermissionTree` & `StatusBadge`
+  - `PageHeader`, `StatCard`, `CountTo`, `DescriptionList`, `EllipsisText`, `CopyButton` / `CopyableText` & `StatusBadge`
+  - `FileUploader` & `PermissionTree` (multipart uploads wired to `/api/v1/uploads` and tri-state RBAC permission tree)
 - **Demos & Playground**:
   - **Components Kit**: Live interactive showcase for `FileUploader`, `DataTable`, `CrudModal`, `ConfirmDialog`, `StatusBadge`, and top-layer toasts.
   - **Access Control**: Role switcher (`super` / `admin` / `viewer`), `<AccessControl>` hide/disable toggle lab, `useAccess()` matrix, live Casbin `enforce(sub, obj, act)` simulator, and real backend API guard probes.

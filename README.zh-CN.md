@@ -52,12 +52,14 @@
   - **菜单管理**：目录 / 菜单 / 按钮三级权限树表完整 CRUD。
   - **部门管理**：可折叠组织架构树、负责人与成员统计。
   - **数据字典**：主从分栏枚举类型与标签化字典项管理。
-- **高复用公共组件套件（`web/src/components/kit/`）**：
+- **高复用公共组件套件（`web/src/components/kit/`，详见 [`docs/COMPONENT_KIT.md`](docs/COMPONENT_KIT.md)）**：
+  - `SchemaForm`、`KeyValueEditor`（声明式类型安全表单与动态键值编辑器）
   - `DataTable`、`DataTablePagination`、`DataTableColumnSettings`（基于 TanStack Table v9，支持排序、列显隐/固定/拖拽排序与内部固定视口滚动）
   - `CrudSearchForm`、`CrudSearchSelect`（超过单行自动出现展开/收起的搜索表单栏）
+  - `ActionGroup`（内置 Casbin 权限校验、确认弹窗与超出自动折叠下拉的行操作组）
   - `CrudModal`、`ConfirmDialog`、`Popconfirm`（支持 Drawer / Dialog 形态、加载态与关闭保护）
-  - `FileUploader`（拖拽多文件上传，直连 `/api/v1/uploads`，内置 MIME/大小校验、进度条、图片预览与 Casbin 删除鉴权）
-  - `PermissionTree`、`StatusBadge`
+  - `PageHeader`、`StatCard`、`CountTo`、`DescriptionList`、`EllipsisText`、`CopyButton` / `CopyableText`、`StatusBadge`
+  - `FileUploader`、`PermissionTree`（拖拽多文件上传与三态 RBAC 权限树）
 - **演示与交互实验室**：
   - **组件示例**：交互式演示 `FileUploader`、`DataTable`、`CrudModal`、`ConfirmDialog`、`StatusBadge` 与顶层原生 Toast。
   - **权限演示**：支持 `super` / `admin` / `viewer` 角色切换、`<AccessControl>` 显隐与禁用对比、`useAccess()` 能力矩阵、实时 Casbin `enforce(sub, obj, act)` 模拟器与真实后端接口守卫探测。

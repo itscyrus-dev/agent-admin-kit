@@ -8,7 +8,18 @@ const WEB_DIR = path.resolve(ROOT_DIR, './web');
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, ROOT_DIR, '');
-  const apiOrigin = env.VITE_API_ORIGIN?.trim() || 'http://127.0.0.1:4000';
+  const apiOrigin =
+    process.env.VITE_API_ORIGIN?.trim() ||
+    env.VITE_API_ORIGIN?.trim() ||
+    'http://127.0.0.1:4000';
+  const host = process.env.VITE_HOST?.trim() || env.VITE_HOST?.trim() || '127.0.0.1';
+  const port = Number(process.env.VITE_PORT || env.VITE_PORT) || 5173;
+  const usePolling =
+    process.env.VITE_USE_POLLING === '1' ||
+    process.env.CHOKIDAR_USEPOLLING === 'true' ||
+    process.env.CHOKIDAR_USEPOLLING === '1';
+  const hmrClientPortRaw = process.env.VITE_HMR_CLIENT_PORT || env.VITE_HMR_CLIENT_PORT;
+  const hmrClientPort = hmrClientPortRaw ? Number(hmrClientPortRaw) : undefined;
 
   return {
     root: WEB_DIR,
@@ -21,8 +32,11 @@ export default defineConfig(({ mode }) => {
       },
     },
     server: {
-      host: '127.0.0.1',
-      port: 5173,
+      host,
+      port,
+      strictPort: true,
+      watch: usePolling ? { usePolling: true, interval: 300 } : undefined,
+      hmr: hmrClientPort ? { clientPort: hmrClientPort } : undefined,
       fs: {
         allow: [ROOT_DIR],
       },
