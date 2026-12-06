@@ -19,8 +19,19 @@ async function bootstrap() {
     },
     (info) => {
       console.log(
-        `[react-admin-api] Hono server listening on http://${info.address}:${info.port} (storage: ${initResult.storage})`,
+        `[agent-admin-api] Hono server listening on http://${info.address}:${info.port} (storage: ${initResult.storage})`,
       );
+      const publicWebUrl = process.env.PUBLIC_WEB_URL?.trim();
+      const publicApiUrl = process.env.PUBLIC_API_URL?.trim();
+      if (publicWebUrl || publicApiUrl) {
+        if (publicWebUrl) {
+          console.log(`[agent-admin-api] Frontend (Web) : ${publicWebUrl}`);
+        }
+        if (publicApiUrl) {
+          console.log(`[agent-admin-api] Backend  (API) : ${publicApiUrl}`);
+          console.log(`[agent-admin-api] Health Check   : ${publicApiUrl}/health`);
+        }
+      }
     },
   );
 
