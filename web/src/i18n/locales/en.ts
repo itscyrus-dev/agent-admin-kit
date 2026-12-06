@@ -641,6 +641,7 @@ export const en = {
   'sysUsers.field.email': 'Email',
   'sysUsers.field.phone': 'Phone',
   'sysUsers.field.password': 'Password',
+  'sysUsers.field.passwordMinimum': 'Use at least {count} characters.',
   'sysUsers.field.passwordHint': 'Leave blank to keep the existing password',
   'sysUsers.field.department': 'Department',
   'sysUsers.field.roles': 'Assigned Roles',

@@ -1,10 +1,18 @@
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
 import { requestId } from 'hono/request-id';
+import { secureHeaders } from 'hono/secure-headers';
+import { DatabaseError } from 'pg';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { ErrorCode, type ErrorCodeValue } from '@shared/api';
+import { UPLOAD_MAX_SIZE_BYTES } from '@shared/upload';
+import { isProduction } from '@server/config';
 import { checkDatabaseHealth } from '@server/db/pool';
+import { openApiDocument } from '@server/lib/openapi';
+import { loginRateLimit } from '@server/middleware/loginRateLimit';
+import { repository } from '@server/store/repository';
 import { fail, ok } from '@server/lib/response';
 import { authRoutes } from '@server/routes/auth';
 import { dashboardRoutes } from '@server/routes/dashboard';
@@ -47,24 +55,95 @@ function mapHttpStatusToErrorCode(status: number): {
 export const app = new Hono<AppEnv>();
 
 app.use('*', requestId());
+app.use('/api/*', secureHeaders());
+app.use('/api/v1/auth/*', async (c, next) => {
+  c.header('Cache-Control', 'no-store');
+  await next();
+});
 app.use(
   '/api/*',
   cors({
-    origin: '*',
+    origin: (origin) => {
+      if (!isProduction()) return '*';
+      const origins = process.env.CORS_ORIGINS?.split(',').map((value) => value.trim());
+      return origins?.includes(origin) ? origin : undefined;
+    },
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
     exposeHeaders: ['X-Request-Id'],
   }),
 );
 
+app.get('/api/v1/openapi.json', (c) => c.json(openApiDocument));
+
+app.get('/api/v1/health/live', (c) =>
+  ok(c, {
+    status: 'ok',
+    service: 'agent-admin-api',
+    uptimeSec: Math.round(process.uptime()),
+  }),
+);
+
 app.get('/api/v1/health', async (c) => {
+  try {
+    await repository.initialize();
+  } catch {
+    return fail(
+      c,
+      503,
+      ErrorCode.SERVICE_UNAVAILABLE,
+      'Storage is not ready',
+      'SERVICE_UNAVAILABLE',
+    );
+  }
   const database = await checkDatabaseHealth();
+  if (!database.connected) {
+    return fail(
+      c,
+      503,
+      ErrorCode.SERVICE_UNAVAILABLE,
+      'Storage is unavailable',
+      'SERVICE_UNAVAILABLE',
+    );
+  }
   return ok(c, {
-    status: database.connected ? 'ok' : 'degraded',
-    service: 'react-admin-api',
+    status: 'ok',
+    service: 'agent-admin-api',
     database,
     timestamp: Date.now(),
     uptimeSec: Math.round(process.uptime()),
+  });
+});
+
+const payloadTooLarge: NonNullable<Parameters<typeof bodyLimit>[0]['onError']> = (c) =>
+  fail(
+    c,
+    413,
+    ErrorCode.PAYLOAD_TOO_LARGE,
+    'Request body exceeds the size limit',
+    'PAYLOAD_TOO_LARGE',
+  );
+const jsonBodyLimit = bodyLimit({ maxSize: 64 * 1024, onError: payloadTooLarge });
+const uploadBodyLimit = bodyLimit({
+  maxSize: UPLOAD_MAX_SIZE_BYTES + 64 * 1024,
+  onError: payloadTooLarge,
+});
+
+app.use('/api/v1/*', (c, next) =>
+  (c.req.method === 'POST' && c.req.path === '/api/v1/uploads'
+    ? uploadBodyLimit
+    : jsonBodyLimit)(c, next),
+);
+app.post('/api/v1/auth/login', loginRateLimit);
+
+app.use('/api/v1/*', async (c, next) => {
+  const readOnly =
+    ['GET', 'HEAD', 'OPTIONS'].includes(c.req.method) ||
+    c.req.path === '/api/v1/auth/refresh' ||
+    c.req.path === '/api/v1/rbac/enforce';
+  await repository.withRequest(!readOnly, async () => {
+    await next();
+    return c.res.status < 400;
   });
 });
 
@@ -105,7 +184,23 @@ app.onError((err, c) => {
     );
   }
 
-  console.error('[react-admin-api] Unhandled error:', err);
+  if (err instanceof DatabaseError && ['23503', '23505'].includes(err.code ?? '')) {
+    return fail(
+      c,
+      409,
+      ErrorCode.CONFLICT,
+      'The change conflicts with stored data',
+      'CONFLICT',
+    );
+  }
+
+  console.error('[agent-admin-api] Unhandled error', {
+    requestId: c.get('requestId'),
+    error:
+      err instanceof DatabaseError
+        ? { code: err.code, constraint: err.constraint }
+        : err,
+  });
   return fail(
     c,
     500,

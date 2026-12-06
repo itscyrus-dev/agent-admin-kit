@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PERMISSION_CODES } from './auth';
 
 export type EntityStatus = 'active' | 'disabled';
 export type MenuType = 'directory' | 'menu' | 'button';
@@ -29,9 +30,8 @@ export const createUserSchema = z.object({
   password: z
     .string()
     .trim()
-    .min(6, 'Password must be at least 6 characters')
-    .max(128)
-    .default('123456'),
+    .min(12, 'Password must be at least 12 characters')
+    .max(128),
   departmentId: z.string().trim().min(1, 'Department is required'),
   roleIds: z.array(z.string().min(1)).min(1, 'At least one role is required'),
   status: z.enum(['active', 'disabled']).default('active'),
@@ -44,7 +44,7 @@ export const updateUserSchema = createUserSchema
   .omit({ password: true, username: true })
   .partial()
   .extend({
-    password: z.string().trim().min(6).max(128).optional(),
+    password: createUserSchema.shape.password.optional(),
   });
 
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
@@ -76,7 +76,10 @@ export const createRoleSchema = z.object({
   name: z.string().trim().min(1, 'Role name is required').max(60),
   description: z.string().trim().max(240).default(''),
   status: z.enum(['active', 'disabled']).default('active'),
-  permissions: z.array(z.string().min(1)).default([]),
+  permissions: z
+    .array(z.enum(PERMISSION_CODES))
+    .max(PERMISSION_CODES.length)
+    .default([]),
 });
 
 export type CreateRoleInput = z.infer<typeof createRoleSchema>;
@@ -85,7 +88,7 @@ export const updateRoleSchema = createRoleSchema.omit({ code: true }).partial();
 export type UpdateRoleInput = z.infer<typeof updateRoleSchema>;
 
 export const updateRolePoliciesSchema = z.object({
-  permissions: z.array(z.string().min(1)),
+  permissions: z.array(z.enum(PERMISSION_CODES)).max(PERMISSION_CODES.length),
 });
 
 export type UpdateRolePoliciesInput = z.infer<typeof updateRolePoliciesSchema>;

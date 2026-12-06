@@ -3,11 +3,12 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { ErrorCode, pageQuerySchema } from '@shared/api';
 import { createUserSchema, updateStatusSchema, updateUserSchema } from '@shared/rbac';
+import { canManageRoles, sameMembers } from '@server/lib/authorization';
 import { syncCasbinPolicies } from '@server/lib/casbin';
 import { created, fail, ok, paginated, zodErrorHook } from '@server/lib/response';
 import { jwtAuthMiddleware } from '@server/middleware/auth';
 import { casbinGuard } from '@server/middleware/casbin';
-import { isBuiltInDemoUser, repository } from '@server/store/repository';
+import { repository } from '@server/store/repository';
 import type { AppEnv } from '@server/types';
 
 const emptyToUndefined = (value: unknown) =>
@@ -81,7 +82,25 @@ usersRoutes
         );
       }
 
-      const user = repository.createUser(input);
+      const actor = c.get('authUser');
+      const viewer = repository
+        .getRawRoles()
+        .find((role) => role.code === 'viewer' && role.status === 'active');
+      const grantsBasicViewer =
+        viewer !== undefined && sameMembers(input.roleIds, [viewer.id]);
+      if (
+        !canManageRoles(actor, input.roleIds) ||
+        (!grantsBasicViewer && !actor.permissions.includes('system:user:assign'))
+      ) {
+        return fail(
+          c,
+          403,
+          ErrorCode.FORBIDDEN,
+          'Cannot assign the selected roles',
+          'FORBIDDEN',
+        );
+      }
+      const user = await repository.createUser(input);
       await syncCasbinPolicies();
       return created(c, user, 'User created');
     },
@@ -129,6 +148,35 @@ usersRoutes
         );
       }
 
+      const actor = c.get('authUser');
+      const changesRoles =
+        input.roleIds !== undefined && !sameMembers(input.roleIds, existing.roleIds);
+      if (
+        !canManageRoles(actor, existing.roleIds) ||
+        (changesRoles &&
+          (!actor.permissions.includes('system:user:assign') ||
+            !canManageRoles(actor, input.roleIds ?? []))) ||
+        (input.password !== undefined &&
+          !actor.permissions.includes('system:user:reset-password'))
+      ) {
+        return fail(
+          c,
+          403,
+          ErrorCode.FORBIDDEN,
+          'Cannot make the requested account changes',
+          'FORBIDDEN',
+        );
+      }
+      if (input.status === 'disabled' && actor.id === id) {
+        return fail(
+          c,
+          400,
+          ErrorCode.BAD_REQUEST,
+          'You cannot disable your own account',
+          'BAD_REQUEST',
+        );
+      }
+
       const isSuper = repository.isUserSuperAdmin(id);
       if (isSuper) {
         const superRole = repository
@@ -154,12 +202,20 @@ usersRoutes
         }
       }
 
-      const updated = repository.updateUser(id, input);
+      const updated = await repository.updateUser(id, input);
       if (!updated) {
         return fail(c, 404, ErrorCode.NOT_FOUND, 'User not found', 'NOT_FOUND');
       }
 
-      await syncCasbinPolicies();
+      if (input.password !== undefined || input.status === 'disabled') {
+        await repository.revokeUserSessions(id);
+      }
+      if (
+        changesRoles ||
+        (input.status !== existing.status && input.status !== undefined)
+      ) {
+        await syncCasbinPolicies();
+      }
       return ok(c, updated, 'User updated');
     },
   )
@@ -176,6 +232,15 @@ usersRoutes
 
       const { status } = c.req.valid('json');
       const authUser = c.get('authUser');
+      if (!canManageRoles(authUser, existing.roleIds)) {
+        return fail(
+          c,
+          403,
+          ErrorCode.FORBIDDEN,
+          'Cannot manage this account',
+          'FORBIDDEN',
+        );
+      }
 
       if (status === 'disabled' && id === authUser.id) {
         return fail(
@@ -206,6 +271,7 @@ usersRoutes
         return fail(c, 404, ErrorCode.NOT_FOUND, 'User not found', 'NOT_FOUND');
       }
 
+      if (status === 'disabled') await repository.revokeUserSessions(id);
       await syncCasbinPolicies();
       return ok(c, updated, 'User status updated');
     },
@@ -228,13 +294,13 @@ usersRoutes
       );
     }
 
-    if (isBuiltInDemoUser(existing.username)) {
+    if (!canManageRoles(authUser, existing.roleIds)) {
       return fail(
         c,
-        400,
-        ErrorCode.BAD_REQUEST,
-        'Built-in demo accounts cannot be deleted',
-        'BAD_REQUEST',
+        403,
+        ErrorCode.FORBIDDEN,
+        'Cannot manage this account',
+        'FORBIDDEN',
       );
     }
 
@@ -251,6 +317,7 @@ usersRoutes
       );
     }
 
+    await repository.revokeUserSessions(id);
     repository.deleteUser(id);
     await syncCasbinPolicies();
     return ok(c, { id, deleted: true }, 'User deleted');

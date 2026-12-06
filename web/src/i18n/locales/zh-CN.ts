@@ -623,6 +623,7 @@ export const zhCN: MessageDictionary = {
   'sysUsers.field.email': '邮箱地址',
   'sysUsers.field.phone': '联系电话',
   'sysUsers.field.password': '登录密码',
+  'sysUsers.field.passwordMinimum': '请使用至少 {count} 个字符。',
   'sysUsers.field.passwordHint': '留空则保持原密码不变',
   'sysUsers.field.department': '所属部门',
   'sysUsers.field.roles': '角色分配',

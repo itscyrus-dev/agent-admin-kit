@@ -9,6 +9,8 @@ export const PERMISSION_CODES = [
   'system:user:create',
   'system:user:update',
   'system:user:delete',
+  'system:user:assign',
+  'system:user:reset-password',
   'system:user:export',
   'system:role:read',
   'system:role:create',
@@ -64,7 +66,7 @@ export const loginSchema = z.object({
 export type LoginRequest = z.infer<typeof loginSchema>;
 
 export const refreshTokenSchema = z.object({
-  refreshToken: z.string().min(1, 'Refresh token is required'),
+  refreshToken: z.string().min(1, 'Refresh token is required').max(4096),
 });
 
 export type RefreshTokenRequest = z.infer<typeof refreshTokenSchema>;

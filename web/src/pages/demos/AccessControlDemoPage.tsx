@@ -1,3 +1,5 @@
+import { DEMO_MODE } from '@/auth/demoMode';
+import { PERMISSION_CODES } from '@shared/auth';
 import {
   IconAlertCircle,
   IconCheck,
@@ -103,7 +105,7 @@ const DEMO_ACCOUNTS: readonly DemoAccountPreset[] = [
     userId: 'usr-001',
     labelKey: 'login.preset.super',
     displayName: 'Alex Rivera',
-    permissionCount: 29,
+    permissionCount: PERMISSION_CODES.length,
     summary: 'All 29 permissions · unrestricted Casbin policy owner',
     casbinRole: 'role:super',
   },
@@ -559,7 +561,7 @@ export function AccessControlDemoPage() {
                 </span>
                 <StatusBadge
                   tone="success"
-                  label={`${permissions.length} / 29`}
+                  label={`${permissions.length} / ${PERMISSION_CODES.length}`}
                   className="tabular-nums"
                 />
               </div>
@@ -578,84 +580,85 @@ export function AccessControlDemoPage() {
           </CardContent>
         </Card>
 
-        {/* Right Card: One-Click Role Switcher */}
-        <Card className="glass-panel min-w-0 gap-3.5 rounded-2xl ring-0">
-          <CardHeader className="pb-0">
-            <CardTitle className="flex items-center gap-2 text-[15px] font-semibold tracking-tight sm:text-base">
-              <IconSwitchHorizontal
-                aria-hidden="true"
-                className="size-4 text-primary"
-              />
-              <span>{t('accessDemo.switchRoleTitle')}</span>
-            </CardTitle>
-            <CardDescription className="text-xs leading-relaxed">
-              {t('accessDemo.switchRoleDesc')}
-            </CardDescription>
-          </CardHeader>
+        {DEMO_MODE ? (
+          <Card className="glass-panel min-w-0 gap-3.5 rounded-2xl ring-0">
+            <CardHeader className="pb-0">
+              <CardTitle className="flex items-center gap-2 text-[15px] font-semibold tracking-tight sm:text-base">
+                <IconSwitchHorizontal
+                  aria-hidden="true"
+                  className="size-4 text-primary"
+                />
+                <span>{t('accessDemo.switchRoleTitle')}</span>
+              </CardTitle>
+              <CardDescription className="text-xs leading-relaxed">
+                {t('accessDemo.switchRoleDesc')}
+              </CardDescription>
+            </CardHeader>
 
-          <CardContent className="flex flex-col gap-2.5 pt-0">
-            {DEMO_ACCOUNTS.map((account) => {
-              const isCurrent = user?.username === account.username;
-              const isSwitchingThis = switchingUsername === account.username;
-              const isAnySwitching = switchingUsername !== null;
+            <CardContent className="flex flex-col gap-2.5 pt-0">
+              {DEMO_ACCOUNTS.map((account) => {
+                const isCurrent = user?.username === account.username;
+                const isSwitchingThis = switchingUsername === account.username;
+                const isAnySwitching = switchingUsername !== null;
 
-              return (
-                <button
-                  key={account.username}
-                  type="button"
-                  disabled={isAnySwitching}
-                  onClick={() => {
-                    void handleSwitchAccount(account.username);
-                  }}
-                  className={cn(
-                    'touch-target group flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors outline-none focus-visible:border-foreground focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-60',
-                    isCurrent
-                      ? 'border-primary/45 bg-[var(--selected-bg)] ring-1 ring-primary/20'
-                      : 'border-border/80 bg-card hover:border-foreground/25 hover:bg-muted/45',
-                  )}
-                >
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-foreground">
-                        {t(account.labelKey)}
-                      </span>
-                      <Badge
-                        variant="secondary"
-                        className="border-0 bg-muted font-mono text-[10px] font-normal text-muted-foreground"
-                      >
-                        {account.username} / 123456
-                      </Badge>
-                      <Badge
-                        variant="secondary"
-                        className="border-0 bg-muted font-mono text-[10px] font-normal text-muted-foreground tabular-nums"
-                      >
-                        {account.permissionCount} perms
-                      </Badge>
-                    </div>
-                    <span className="text-xs text-muted-foreground">
-                      {account.displayName} · {account.summary}
-                    </span>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-2">
-                    {isSwitchingThis ? (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                        <Spinner className="size-3.5" aria-hidden="true" />
-                        <span>{t('accessDemo.switching')}</span>
-                      </span>
-                    ) : isCurrent ? (
-                      <StatusBadge tone="success" label={t('common.active')} />
-                    ) : (
-                      <span className="inline-flex h-7 items-center rounded-full bg-[var(--control-bg)] px-2.5 text-xs font-medium text-foreground transition-colors group-hover:bg-[var(--control-bg-hover)]">
-                        {account.casbinRole}
-                      </span>
+                return (
+                  <button
+                    key={account.username}
+                    type="button"
+                    disabled={isAnySwitching}
+                    onClick={() => {
+                      void handleSwitchAccount(account.username);
+                    }}
+                    className={cn(
+                      'touch-target group flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors outline-none focus-visible:border-foreground focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-60',
+                      isCurrent
+                        ? 'border-primary/45 bg-[var(--selected-bg)] ring-1 ring-primary/20'
+                        : 'border-border/80 bg-card hover:border-foreground/25 hover:bg-muted/45',
                     )}
-                  </div>
-                </button>
-              );
-            })}
-          </CardContent>
-        </Card>
+                  >
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold text-foreground">
+                          {t(account.labelKey)}
+                        </span>
+                        <Badge
+                          variant="secondary"
+                          className="border-0 bg-muted font-mono text-[10px] font-normal text-muted-foreground"
+                        >
+                          {account.username} / 123456
+                        </Badge>
+                        <Badge
+                          variant="secondary"
+                          className="border-0 bg-muted font-mono text-[10px] font-normal text-muted-foreground tabular-nums"
+                        >
+                          {account.permissionCount} perms
+                        </Badge>
+                      </div>
+                      <span className="text-xs text-muted-foreground">
+                        {account.displayName} · {account.summary}
+                      </span>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2">
+                      {isSwitchingThis ? (
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                          <Spinner className="size-3.5" aria-hidden="true" />
+                          <span>{t('accessDemo.switching')}</span>
+                        </span>
+                      ) : isCurrent ? (
+                        <StatusBadge tone="success" label={t('common.active')} />
+                      ) : (
+                        <span className="inline-flex h-7 items-center rounded-full bg-[var(--control-bg)] px-2.5 text-xs font-medium text-foreground transition-colors group-hover:bg-[var(--control-bg-hover)]">
+                          {account.casbinRole}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </CardContent>
+          </Card>
+        ) : null}
       </div>
 
       {/* Section 2: Declarative <AccessControl> Button Guard Lab */}

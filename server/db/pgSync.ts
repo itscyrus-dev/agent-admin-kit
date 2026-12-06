@@ -1,4 +1,5 @@
-import type { Pool, PoolClient } from 'pg';
+import { isDeepStrictEqual } from 'node:util';
+import type { PoolClient } from 'pg';
 import type { DashboardView } from '@shared/dashboard';
 import type { DictItem, EntityStatus, MenuType } from '@shared/rbac';
 import type { UploadedFileRecord } from '@shared/upload';
@@ -54,95 +55,88 @@ function orderByParentHierarchy<T extends { id: string; parentId: string | null 
   return ordered;
 }
 
-export async function loadStoreFromPostgres(pool: Pool): Promise<StoreData | null> {
-  const [deptRes, roleRes, userRes, menuRes, dictTypeRes, dictItemRes, uploadRes] =
-    await Promise.all([
-      pool.query<{
-        id: string;
-        parent_id: string | null;
-        name: string;
-        code: string;
-        leader: string;
-        email: string;
-        sort_order: number;
-        status: EntityStatus;
-        created_at: string;
-      }>('SELECT * FROM departments ORDER BY sort_order ASC, id ASC'),
-      pool.query<{
-        id: string;
-        code: string;
-        name: string;
-        description: string;
-        status: EntityStatus;
-        built_in: boolean;
-        permissions: unknown;
-        created_at: string;
-        updated_at: string;
-      }>('SELECT * FROM roles ORDER BY created_at ASC, id ASC'),
-      pool.query<{
-        id: string;
-        username: string;
-        name: string;
-        email: string;
-        phone: string;
-        password_hash: string;
-        department_id: string;
-        role_ids: unknown;
-        status: EntityStatus;
-        remark: string;
-        last_login_at: string | null;
-        created_at: string;
-        updated_at: string;
-      }>('SELECT * FROM users ORDER BY created_at ASC, id ASC'),
-      pool.query<{
-        id: string;
-        parent_id: string | null;
-        type: MenuType;
-        title: string;
-        title_zh: string;
-        path: string;
-        view_id: DashboardView | null;
-        permission: string;
-        icon: string;
-        sort_order: number;
-        visible: boolean;
-        status: EntityStatus;
-      }>('SELECT * FROM menus ORDER BY sort_order ASC, id ASC'),
-      pool.query<{
-        id: string;
-        code: string;
-        name: string;
-        name_zh: string;
-        status: EntityStatus;
-        remark: string;
-        created_at: string;
-      }>('SELECT * FROM dict_types ORDER BY created_at ASC, id ASC'),
-      pool.query<{
-        id: string;
-        type_code: string;
-        label: string;
-        label_zh: string;
-        value: string;
-        color: DictItem['color'];
-        sort_order: number;
-        status: EntityStatus;
-        remark: string;
-      }>('SELECT * FROM dict_items ORDER BY sort_order ASC, id ASC'),
-      pool.query<{
-        id: string;
-        original_name: string;
-        mime_type: string;
-        size: number;
-        url: string;
-        preview_data_url: string | null;
-        uploaded_by: string;
-        uploaded_at: string;
-      }>('SELECT * FROM uploads ORDER BY uploaded_at DESC'),
-    ]);
-
-  if (userRes.rows.length === 0 || roleRes.rows.length === 0) {
-    return null;
-  }
+export async function loadStoreFromPostgres(client: PoolClient): Promise<StoreData> {
+  const deptRes = await client.query<{
+    id: string;
+    parent_id: string | null;
+    name: string;
+    code: string;
+    leader: string;
+    email: string;
+    sort_order: number;
+    status: EntityStatus;
+    created_at: string;
+  }>('SELECT * FROM departments ORDER BY sort_order ASC, id ASC');
+  const roleRes = await client.query<{
+    id: string;
+    code: string;
+    name: string;
+    description: string;
+    status: EntityStatus;
+    built_in: boolean;
+    permissions: unknown;
+    created_at: string;
+    updated_at: string;
+  }>('SELECT * FROM roles ORDER BY created_at ASC, id ASC');
+  const userRes = await client.query<{
+    id: string;
+    username: string;
+    name: string;
+    email: string;
+    phone: string;
+    password_hash: string;
+    department_id: string;
+    role_ids: unknown;
+    status: EntityStatus;
+    remark: string;
+    last_login_at: string | null;
+    created_at: string;
+    updated_at: string;
+  }>('SELECT * FROM users ORDER BY created_at ASC, id ASC');
+  const menuRes = await client.query<{
+    id: string;
+    parent_id: string | null;
+    type: MenuType;
+    title: string;
+    title_zh: string;
+    path: string;
+    view_id: DashboardView | null;
+    permission: string;
+    icon: string;
+    sort_order: number;
+    visible: boolean;
+    status: EntityStatus;
+  }>('SELECT * FROM menus ORDER BY sort_order ASC, id ASC');
+  const dictTypeRes = await client.query<{
+    id: string;
+    code: string;
+    name: string;
+    name_zh: string;
+    status: EntityStatus;
+    remark: string;
+    created_at: string;
+  }>('SELECT * FROM dict_types ORDER BY created_at ASC, id ASC');
+  const dictItemRes = await client.query<{
+    id: string;
+    type_code: string;
+    label: string;
+    label_zh: string;
+    value: string;
+    color: DictItem['color'];
+    sort_order: number;
+    status: EntityStatus;
+    remark: string;
+  }>('SELECT * FROM dict_items ORDER BY sort_order ASC, id ASC');
+  const uploadRes = await client.query<{
+    id: string;
+    original_name: string;
+    mime_type: string;
+    size: number;
+    url: string;
+    preview_data_url: string | null;
+    uploaded_by: string;
+    uploaded_at: string;
+  }>('SELECT * FROM uploads ORDER BY uploaded_at DESC');
 
   const departments: StoredDepartment[] = deptRes.rows.map((r) => ({
     id: r.id,
@@ -243,19 +237,55 @@ export async function loadStoreFromPostgres(pool: Pool): Promise<StoreData | nul
   };
 }
 
-async function replaceSnapshotInTx(
+function changedRows<T extends { id: string }>(
+  before: readonly T[],
+  after: readonly T[],
+) {
+  const previous = new Map(before.map((row) => [row.id, row]));
+  return after.filter((row) => !isDeepStrictEqual(previous.get(row.id), row));
+}
+
+export async function saveStoreChanges(
   client: PoolClient,
+  before: StoreData,
   snapshot: StoreData,
 ): Promise<void> {
-  await client.query(
-    'TRUNCATE TABLE dict_items, dict_types, uploads, menus, users, roles, departments CASCADE',
-  );
+  const tables = [
+    ['dict_items', before.dictItems, snapshot.dictItems],
+    ['dict_types', before.dictTypes, snapshot.dictTypes],
+    ['uploads', before.uploads, snapshot.uploads],
+    ['menus', before.menus, snapshot.menus],
+    ['users', before.users, snapshot.users],
+    ['roles', before.roles, snapshot.roles],
+    ['departments', before.departments, snapshot.departments],
+  ] as const;
 
-  const orderedDepts = orderByParentHierarchy(snapshot.departments);
+  for (const [table, previous, next] of tables) {
+    const nextIds = new Set(next.map((row) => row.id));
+    const deletedIds = previous
+      .filter((row) => !nextIds.has(row.id))
+      .map((row) => row.id);
+    if (deletedIds.length > 0) {
+      await client.query(`DELETE FROM ${table} WHERE id = ANY($1)`, [deletedIds]);
+    }
+  }
+
+  const orderedDepts = orderByParentHierarchy(
+    changedRows(before.departments, snapshot.departments),
+  );
   for (const d of orderedDepts) {
     await client.query(
       `INSERT INTO departments (id, parent_id, name, code, leader, email, sort_order, status, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       ON CONFLICT (id) DO UPDATE SET
+         parent_id = EXCLUDED.parent_id,
+         name = EXCLUDED.name,
+         code = EXCLUDED.code,
+         leader = EXCLUDED.leader,
+         email = EXCLUDED.email,
+         sort_order = EXCLUDED.sort_order,
+         status = EXCLUDED.status,
+         created_at = EXCLUDED.created_at`,
       [
         d.id,
         d.parentId,
@@ -270,10 +300,19 @@ async function replaceSnapshotInTx(
     );
   }
 
-  for (const r of snapshot.roles) {
+  for (const r of changedRows(before.roles, snapshot.roles)) {
     await client.query(
       `INSERT INTO roles (id, code, name, description, status, built_in, permissions, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9)
+       ON CONFLICT (id) DO UPDATE SET
+         code = EXCLUDED.code,
+         name = EXCLUDED.name,
+         description = EXCLUDED.description,
+         status = EXCLUDED.status,
+         built_in = EXCLUDED.built_in,
+         permissions = EXCLUDED.permissions,
+         created_at = EXCLUDED.created_at,
+         updated_at = EXCLUDED.updated_at`,
       [
         r.id,
         r.code,
@@ -288,10 +327,23 @@ async function replaceSnapshotInTx(
     );
   }
 
-  for (const u of snapshot.users) {
+  for (const u of changedRows(before.users, snapshot.users)) {
     await client.query(
       `INSERT INTO users (id, username, name, email, phone, password_hash, department_id, role_ids, status, remark, last_login_at, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13)
+       ON CONFLICT (id) DO UPDATE SET
+         username = EXCLUDED.username,
+         name = EXCLUDED.name,
+         email = EXCLUDED.email,
+         phone = EXCLUDED.phone,
+         password_hash = EXCLUDED.password_hash,
+         department_id = EXCLUDED.department_id,
+         role_ids = EXCLUDED.role_ids,
+         status = EXCLUDED.status,
+         remark = EXCLUDED.remark,
+         last_login_at = EXCLUDED.last_login_at,
+         created_at = EXCLUDED.created_at,
+         updated_at = EXCLUDED.updated_at`,
       [
         u.id,
         u.username,
@@ -310,11 +362,25 @@ async function replaceSnapshotInTx(
     );
   }
 
-  const orderedMenus = orderByParentHierarchy(snapshot.menus);
+  const orderedMenus = orderByParentHierarchy(
+    changedRows(before.menus, snapshot.menus),
+  );
   for (const m of orderedMenus) {
     await client.query(
       `INSERT INTO menus (id, parent_id, type, title, title_zh, path, view_id, permission, icon, sort_order, visible, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+       ON CONFLICT (id) DO UPDATE SET
+         parent_id = EXCLUDED.parent_id,
+         type = EXCLUDED.type,
+         title = EXCLUDED.title,
+         title_zh = EXCLUDED.title_zh,
+         path = EXCLUDED.path,
+         view_id = EXCLUDED.view_id,
+         permission = EXCLUDED.permission,
+         icon = EXCLUDED.icon,
+         sort_order = EXCLUDED.sort_order,
+         visible = EXCLUDED.visible,
+         status = EXCLUDED.status`,
       [
         m.id,
         m.parentId,
@@ -332,18 +398,34 @@ async function replaceSnapshotInTx(
     );
   }
 
-  for (const dt of snapshot.dictTypes) {
+  for (const dt of changedRows(before.dictTypes, snapshot.dictTypes)) {
     await client.query(
       `INSERT INTO dict_types (id, code, name, name_zh, status, remark, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (id) DO UPDATE SET
+         code = EXCLUDED.code,
+         name = EXCLUDED.name,
+         name_zh = EXCLUDED.name_zh,
+         status = EXCLUDED.status,
+         remark = EXCLUDED.remark,
+         created_at = EXCLUDED.created_at`,
       [dt.id, dt.code, dt.name, dt.nameZh, dt.status, dt.remark, dt.createdAt],
     );
   }
 
-  for (const di of snapshot.dictItems) {
+  for (const di of changedRows(before.dictItems, snapshot.dictItems)) {
     await client.query(
       `INSERT INTO dict_items (id, type_code, label, label_zh, value, color, sort_order, status, remark)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       ON CONFLICT (id) DO UPDATE SET
+         type_code = EXCLUDED.type_code,
+         label = EXCLUDED.label,
+         label_zh = EXCLUDED.label_zh,
+         value = EXCLUDED.value,
+         color = EXCLUDED.color,
+         sort_order = EXCLUDED.sort_order,
+         status = EXCLUDED.status,
+         remark = EXCLUDED.remark`,
       [
         di.id,
         di.typeCode,
@@ -358,10 +440,18 @@ async function replaceSnapshotInTx(
     );
   }
 
-  for (const up of snapshot.uploads) {
+  for (const up of changedRows(before.uploads, snapshot.uploads)) {
     await client.query(
       `INSERT INTO uploads (id, original_name, mime_type, size, url, preview_data_url, uploaded_by, uploaded_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       ON CONFLICT (id) DO UPDATE SET
+         original_name = EXCLUDED.original_name,
+         mime_type = EXCLUDED.mime_type,
+         size = EXCLUDED.size,
+         url = EXCLUDED.url,
+         preview_data_url = EXCLUDED.preview_data_url,
+         uploaded_by = EXCLUDED.uploaded_by,
+         uploaded_at = EXCLUDED.uploaded_at`,
       [
         up.id,
         up.originalName,
@@ -376,49 +466,32 @@ async function replaceSnapshotInTx(
   }
 }
 
-export async function saveStoreToPostgres(
-  pool: Pool,
-  snapshot: StoreData,
-): Promise<void> {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    await replaceSnapshotInTx(client, snapshot);
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
 export async function syncCasbinRulesToPostgres(
-  pool: Pool,
+  client: PoolClient,
   policies: readonly string[][],
   groupings: readonly string[][],
 ): Promise<void> {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    await client.query('TRUNCATE TABLE casbin_rule RESTART IDENTITY');
-    for (const rule of policies) {
-      await client.query(
-        'INSERT INTO casbin_rule (ptype, v0, v1, v2) VALUES ($1, $2, $3, $4)',
-        ['p', rule[0] ?? '', rule[1] ?? '', rule[2] ?? ''],
-      );
-    }
-    for (const rule of groupings) {
-      await client.query(
-        'INSERT INTO casbin_rule (ptype, v0, v1) VALUES ($1, $2, $3)',
-        ['g', rule[0] ?? '', rule[1] ?? ''],
-      );
-    }
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
+  const rules = [
+    ...policies.map(([v0, v1, v2]) => ({ ptype: 'p', v0, v1, v2 })),
+    ...groupings.map(([v0, v1]) => ({ ptype: 'g', v0, v1, v2: '' })),
+  ];
+
+  await client.query(
+    `WITH desired AS (
+       SELECT * FROM jsonb_to_recordset($1::jsonb)
+         AS rule(ptype text, v0 text, v1 text, v2 text)
+     ),
+     removed AS (
+       DELETE FROM casbin_rule AS existing
+       WHERE NOT EXISTS (
+         SELECT 1 FROM desired
+         WHERE (existing.ptype, existing.v0, existing.v1, existing.v2) =
+               (desired.ptype, desired.v0, desired.v1, desired.v2)
+       )
+     )
+     INSERT INTO casbin_rule (ptype, v0, v1, v2)
+     SELECT ptype, v0, v1, v2 FROM desired
+     EXCEPT SELECT ptype, v0, v1, v2 FROM casbin_rule`,
+    [JSON.stringify(rules)],
+  );
 }

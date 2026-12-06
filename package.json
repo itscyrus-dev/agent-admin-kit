@@ -1,7 +1,7 @@
 {
   "name": "agent-admin-kit",
   "private": true,
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "An AI-Agent-ready full-stack React 19 + HonoJS + TypeScript admin template with strict design tokens, shared Zod contracts, Casbin RBAC, and automated consistency gates.",
   "keywords": [
     "ai-agent",
@@ -29,9 +29,9 @@
   "scripts": {
     "dev": "concurrently -n api,web -c cyan,magenta \"pnpm dev:api\" \"pnpm dev:web\"",
     "dev:web": "vite",
-    "dev:api": "tsx watch server/index.ts",
-    "start:api": "tsx server/index.ts",
-    "db:migrate": "tsx server/db/runMigrations.ts",
+    "dev:api": "tsx watch --env-file-if-exists=.env server/dev.ts",
+    "start:api": "tsx --env-file-if-exists=.env server/index.ts",
+    "db:migrate": "tsx --env-file-if-exists=.env server/db/runMigrations.ts",
     "docker:up": "tsx scripts/docker-up.ts",
     "docker:prod": "tsx scripts/docker-up.ts -f docker-compose.prod.yml",
     "docker:down": "docker compose down",
@@ -43,7 +43,7 @@
     "format:check": "prettier --check .",
     "check:conventions": "tsx scripts/check-ai-conventions.ts",
     "release:notes": "tsx scripts/generate-release-notes.ts",
-    "test": "tsx --test tests/ai-conventions.test.ts tests/release-notes.test.ts",
+    "test": "tsx --test tests/*.test.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm check:conventions && pnpm test",
     "build": "vite build",
     "preview": "vite preview"

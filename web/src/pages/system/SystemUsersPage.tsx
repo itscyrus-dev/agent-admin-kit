@@ -402,6 +402,15 @@ export function SystemUsersPage() {
     event.preventDefault();
     setFormError(null);
 
+    const password = formState.password.trim();
+    const minimumPasswordLength = createUserSchema.shape.password.minLength ?? 12;
+    if ((!editingUser || password) && password.length < minimumPasswordLength) {
+      setFormError(
+        t('sysUsers.field.passwordMinimum', { count: minimumPasswordLength }),
+      );
+      return;
+    }
+
     if (editingUser) {
       const payload = {
         name: formState.name.trim(),
@@ -411,9 +420,7 @@ export function SystemUsersPage() {
         roleIds: formState.roleIds,
         status: formState.status,
         remark: formState.remark.trim(),
-        ...(formState.password.trim().length > 0
-          ? { password: formState.password.trim() }
-          : {}),
+        ...(password ? { password } : {}),
       };
 
       const parsed = updateUserSchema.safeParse(payload);
@@ -444,21 +451,12 @@ export function SystemUsersPage() {
       name: formState.name.trim(),
       email: formState.email.trim(),
       phone: formState.phone.trim(),
-      password: formState.password.trim(),
+      password,
       departmentId: formState.departmentId,
       roleIds: formState.roleIds,
       status: formState.status,
       remark: formState.remark.trim(),
     };
-
-    if (payload.password.length < 6) {
-      setFormError(
-        locale === 'zh-CN'
-          ? '登录密码长度至少需要 6 个字符'
-          : 'Password must be at least 6 characters',
-      );
-      return;
-    }
 
     const parsed = createUserSchema.safeParse(payload);
     if (!parsed.success) {
@@ -1135,7 +1133,7 @@ export function SystemUsersPage() {
               type="password"
               value={formState.password}
               required={!editingUser}
-              minLength={6}
+              minLength={createUserSchema.shape.password.minLength ?? undefined}
               maxLength={128}
               autoComplete="new-password"
               aria-describedby={

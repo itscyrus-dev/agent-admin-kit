@@ -27,6 +27,25 @@ uploadsRoutes
     }
     return ok(c, file);
   })
+  .get('/:id/content', casbinGuard('file:upload', 'read'), async (c) => {
+    const file = repository.getUploadById(c.req.param('id'));
+    const content = file && (await repository.getUploadContent(file.id));
+    if (!file || !content) {
+      return fail(c, 404, ErrorCode.NOT_FOUND, 'File content not found', 'NOT_FOUND');
+    }
+    const filename = encodeURIComponent(
+      Buffer.from(file.originalName).toString(),
+    ).replace(
+      /['()*]/g,
+      (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+    );
+    return c.body(new Uint8Array(content), 200, {
+      'Content-Type': 'application/octet-stream',
+      'Content-Disposition': `attachment; filename*=UTF-8''${filename}`,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'private, no-store',
+    });
+  })
   .post('/', casbinGuard('file:upload', 'create'), async (c) => {
     let body: Record<string, string | File | (string | File)[]>;
     try {
@@ -75,20 +94,23 @@ uploadsRoutes
       );
     }
 
+    const content = Buffer.from(await file.arrayBuffer());
     let previewDataUrl: string | undefined;
     if (normalizedMime.startsWith('image/') && file.size < IMAGE_PREVIEW_MAX_BYTES) {
-      const buffer = Buffer.from(await file.arrayBuffer());
-      previewDataUrl = `data:${normalizedMime};base64,${buffer.toString('base64')}`;
+      previewDataUrl = `data:${normalizedMime};base64,${content.toString('base64')}`;
     }
 
     const authUser = c.get('authUser');
-    const record = repository.createUpload({
-      originalName: file.name || 'untitled',
-      mimeType: normalizedMime,
-      size: file.size,
-      previewDataUrl,
-      uploadedBy: authUser.name,
-    });
+    const record = repository.createUpload(
+      {
+        originalName: file.name || 'untitled',
+        mimeType: normalizedMime,
+        size: file.size,
+        previewDataUrl,
+        uploadedBy: authUser.name,
+      },
+      content,
+    );
 
     return created(c, record, 'File uploaded');
   })
