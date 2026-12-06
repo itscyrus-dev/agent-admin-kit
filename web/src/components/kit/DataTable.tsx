@@ -84,7 +84,7 @@ export interface DataTableProps<TData extends RowData> {
   searchValue?: string;
   onSearchChange?: (value: string) => void;
   searchPlaceholder?: string;
-  /** Optional Vben-style fixed table header title on the left of the toolbar. */
+  /** Optional fixed table header title on the left of the toolbar. */
   headerTitle?: ReactNode;
   /** Optional badge rendered right next to headerTitle. */
   headerBadge?: ReactNode;
@@ -359,7 +359,7 @@ export function DataTable<TData extends RowData>({
             <TableHeader
               className={cn(
                 fillHeight
-                  ? 'sticky top-0 z-20 bg-muted shadow-[0_1px_0_var(--border)]'
+                  ? 'sticky top-0 z-20 bg-muted shadow-[0_1px_0_var(--border)] [&_tr]:border-b-0'
                   : 'bg-muted/55',
               )}
             >

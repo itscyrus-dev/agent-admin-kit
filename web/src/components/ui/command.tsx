@@ -63,7 +63,7 @@ function CommandDialog({
                   duration: reduceMotion ? 0.08 : 0.16,
                   ease: MOTION_EASE_OUT,
                 }}
-                className="fixed inset-0 isolate z-50 bg-black/15 supports-backdrop-filter:backdrop-blur-xs"
+                className="fixed inset-0 isolate z-50 bg-black/15"
               />
             </DialogPrimitive.Overlay>
 

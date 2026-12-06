@@ -12,6 +12,13 @@ export type DashboardView =
   | 'system-departments'
   | 'system-dicts'
   | 'components'
+  | 'kit-forms'
+  | 'kit-inputs'
+  | 'kit-charts'
+  | 'kit-table'
+  | 'kit-display'
+  | 'kit-overlays'
+  | 'kit-upload'
   | 'access-demo';
 
 export type PlanTier = 'Enterprise' | 'Pro' | 'Starter';

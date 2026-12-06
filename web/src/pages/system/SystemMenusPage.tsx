@@ -661,7 +661,7 @@ export function SystemMenusPage() {
                 <caption id={captionId} className="visually-hidden">
                   {t('sysMenus.title')}
                 </caption>
-                <TableHeader className="sticky top-0 z-20 bg-muted shadow-[0_1px_0_var(--border)]">
+                <TableHeader className="sticky top-0 z-20 bg-muted shadow-[0_1px_0_var(--border)] [&_tr]:border-b-0">
                   <TableRow className="hover:bg-transparent">
                     <TableHead
                       scope="col"

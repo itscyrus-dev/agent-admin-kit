@@ -22,6 +22,7 @@ const FIXED_VIEWPORT_VIEWS = new Set<DashboardView>([
   'system-menus',
   'system-departments',
   'system-dicts',
+  'kit-table',
 ]);
 
 const LazyAnalyticsPage = lazy(() =>
@@ -55,6 +56,41 @@ const LazySystemDictsPage = lazy(() =>
 const LazyComponentsKitPage = lazy(() =>
   import('@/pages/demos/ComponentsKitPage').then((m) => ({
     default: m.ComponentsKitPage,
+  })),
+);
+const LazyKitFormsPage = lazy(() =>
+  import('@/pages/demos/KitFormsPage').then((m) => ({
+    default: m.KitFormsPage,
+  })),
+);
+const LazyKitInputsPage = lazy(() =>
+  import('@/pages/demos/KitInputsPage').then((m) => ({
+    default: m.KitInputsPage,
+  })),
+);
+const LazyKitChartsPage = lazy(() =>
+  import('@/pages/demos/KitChartsPage').then((m) => ({
+    default: m.KitChartsPage,
+  })),
+);
+const LazyKitTablePage = lazy(() =>
+  import('@/pages/demos/KitTablePage').then((m) => ({
+    default: m.KitTablePage,
+  })),
+);
+const LazyKitDisplayPage = lazy(() =>
+  import('@/pages/demos/KitDisplayPage').then((m) => ({
+    default: m.KitDisplayPage,
+  })),
+);
+const LazyKitOverlaysPage = lazy(() =>
+  import('@/pages/demos/KitOverlaysPage').then((m) => ({
+    default: m.KitOverlaysPage,
+  })),
+);
+const LazyKitUploadPage = lazy(() =>
+  import('@/pages/demos/KitUploadPage').then((m) => ({
+    default: m.KitUploadPage,
   })),
 );
 const LazyAccessControlDemoPage = lazy(() =>
@@ -139,7 +175,16 @@ export function App() {
             {view === 'system-menus' ? <LazySystemMenusPage /> : null}
             {view === 'system-departments' ? <LazySystemDepartmentsPage /> : null}
             {view === 'system-dicts' ? <LazySystemDictsPage /> : null}
-            {view === 'components' ? <LazyComponentsKitPage /> : null}
+            {view === 'components' ? (
+              <LazyComponentsKitPage onNavigate={setView} />
+            ) : null}
+            {view === 'kit-forms' ? <LazyKitFormsPage /> : null}
+            {view === 'kit-inputs' ? <LazyKitInputsPage /> : null}
+            {view === 'kit-charts' ? <LazyKitChartsPage /> : null}
+            {view === 'kit-table' ? <LazyKitTablePage /> : null}
+            {view === 'kit-display' ? <LazyKitDisplayPage /> : null}
+            {view === 'kit-overlays' ? <LazyKitOverlaysPage /> : null}
+            {view === 'kit-upload' ? <LazyKitUploadPage /> : null}
             {view === 'access-demo' ? <LazyAccessControlDemoPage /> : null}
           </Suspense>
         </PageReveal>

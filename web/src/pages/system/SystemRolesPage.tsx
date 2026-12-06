@@ -798,7 +798,7 @@ export function SystemRolesPage() {
                       >
                         {t('sysRoles.casbinPoliciesTab')}
                       </caption>
-                      <TableHeader className="sticky top-0 z-20 bg-muted shadow-[0_1px_0_var(--border)]">
+                      <TableHeader className="sticky top-0 z-20 bg-muted shadow-[0_1px_0_var(--border)] [&_tr]:border-b-0">
                         <TableRow className="hover:bg-transparent">
                           <TableHead
                             scope="col"
@@ -880,7 +880,7 @@ export function SystemRolesPage() {
                     >
                       {t('sysRoles.casbinGroupingsTab')}
                     </caption>
-                    <TableHeader className="sticky top-0 z-20 bg-muted shadow-[0_1px_0_var(--border)]">
+                    <TableHeader className="sticky top-0 z-20 bg-muted shadow-[0_1px_0_var(--border)] [&_tr]:border-b-0">
                       <TableRow className="hover:bg-transparent">
                         <TableHead
                           scope="col"
@@ -1080,15 +1080,16 @@ export function SystemRolesPage() {
         onSubmit={handleSubmitPermissions}
         size="lg"
       >
-        <div className="flex flex-col gap-3">
+        <div className="flex min-h-0 flex-1 flex-col gap-3">
           {permError ? (
-            <Alert variant="destructive" className="rounded-xl">
+            <Alert variant="destructive" className="shrink-0 rounded-xl">
               <IconAlertCircle aria-hidden="true" />
               <AlertDescription className="text-xs">{permError}</AlertDescription>
             </Alert>
           ) : null}
 
           <PermissionTree
+            fillHeight
             nodes={menuTree}
             value={selectedPerms}
             onChange={setSelectedPerms}

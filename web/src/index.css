@@ -103,7 +103,7 @@
   --border: rgba(0, 0, 0, 0.07);
   --input: rgba(0, 0, 0, 0.08);
   --ring: #a1a1aa;
-  --radius: 0.625rem;
+  --radius: 0.75rem;
 
   /* Borderless neutral gray resting / hover control fills (#EBEBEB) */
   --control-bg: #ebebeb;
@@ -529,6 +529,58 @@
 .topbar-row {
   background-color: var(--topbar-bg);
   border-block-end: 1px solid var(--border);
+}
+
+/* Semi-dark chrome overrides (active in Light mode when enabled in Preferences) */
+:root:not(.dark)[data-dark-sidebar='true'] [data-slot='sidebar'],
+:root:not(.dark)[data-dark-sidebar='true'] [data-slot='sidebar-inner'] {
+  --sidebar: #141417;
+  --sidebar-foreground: #f4f4f5;
+  --sidebar-primary: #fafafa;
+  --sidebar-primary-foreground: #141416;
+  --sidebar-accent: #242428;
+  --sidebar-accent-foreground: #f4f4f5;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-control-bg: #242428;
+  --sidebar-control-hover: #2e2e34;
+  --foreground: #f4f4f5;
+  --muted-foreground: #a1a1aa;
+  --border: rgba(255, 255, 255, 0.08);
+  --selected-bg: color-mix(in srgb, var(--primary) 22%, #141417);
+  --selected-foreground: #fafafa;
+  color: #f4f4f5;
+}
+
+:root:not(.dark):not([data-theme-palette])[data-dark-sidebar='true']
+  [data-slot='sidebar'],
+:root:not(.dark):not([data-theme-palette])[data-dark-sidebar='true']
+  [data-slot='sidebar-inner'] {
+  --selected-bg: #242428;
+  --selected-foreground: #f4f4f5;
+}
+
+:root:not(.dark)[data-dark-header='true'] .topbar-row {
+  --topbar-bg: #141417;
+  --foreground: #f4f4f5;
+  --muted-foreground: #a1a1aa;
+  --border: rgba(255, 255, 255, 0.08);
+  --control-bg: #242428;
+  --control-bg-hover: #2e2e34;
+  --card: #1c1c20;
+  color: #f4f4f5;
+}
+
+/* Visual accessibility modes */
+:root[data-color-weak='true'] {
+  filter: invert(80%);
+}
+
+:root[data-gray-mode='true'] {
+  filter: grayscale(100%);
+}
+
+:root[data-color-weak='true'][data-gray-mode='true'] {
+  filter: invert(80%) grayscale(100%);
 }
 
 /* Row 2: White tab bar with a neutral active tab. */

@@ -45,12 +45,12 @@ export function ConfirmDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent showCloseButton={!loading} className="sm:max-w-md">
-        <DialogHeader className="gap-2.5">
+        <DialogHeader className="gap-2.5 pr-7">
           <div className="flex items-start gap-3">
             {isDestructive ? (
               <span
                 aria-hidden="true"
-                className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--danger-soft)] text-[var(--danger-soft-foreground)]"
+                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--danger-soft)] text-[var(--danger-soft-foreground)]"
               >
                 <IconAlertTriangle className="size-4.5" />
               </span>
