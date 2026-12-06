@@ -41,12 +41,13 @@ ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 
 RUN pnpm build
 
-FROM nginx:1.27-alpine AS runner
+FROM nginx:1.30.8-alpine AS runner
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY docker/api-proxy.conf /etc/nginx/snippets/api-proxy.conf
 COPY --chmod=755 docker/99-print-urls.sh /docker-entrypoint.d/99-print-urls.sh
 COPY --from=builder /app/dist /usr/share/nginx/html
 
 EXPOSE 80
 
 HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
-  CMD wget -qO- http://127.0.0.1/healthz >/dev/null 2>&1 || exit 1
+  CMD wget -qO- http://127.0.0.1/api/v1/health >/dev/null 2>&1 || exit 1

@@ -14,7 +14,8 @@ export const DEMO_MARKER_FILES = [
   'web/src/components/shell/GlobalSearchDialog.tsx',
   'web/src/i18n/locales/en.ts',
   'web/src/i18n/locales/zh-CN.ts',
-  'server/store/repository.ts',
+  'server/store/seeds/menus.ts',
+  'server/store/seeds/roles.ts',
   'docs/COMPONENT_KIT.md',
 ] as const;
 

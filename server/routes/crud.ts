@@ -7,13 +7,15 @@ import { created, fail, ok, paginated, zodErrorHook } from '@server/lib/response
 import { annotateAudit, auditOperation } from '@server/middleware/audit';
 import { jwtAuthMiddleware } from '@server/middleware/auth';
 import { casbinGuard } from '@server/middleware/casbin';
-import { createCrudStore } from '@server/store/crud';
-import { repository } from '@server/store/repository';
+import { createCrudService } from '@server/services/crud';
 import type { AppEnv } from '@server/types';
 
-export function createCrudResource(resource: string, schema: z.ZodObject) {
+export function createCrudResource(
+  resource: string,
+  schema: z.ZodObject,
+  service = createCrudService(resource),
+) {
   const permission = `system:${resource}`;
-  const store = createCrudStore(resource);
   const updateSchema = schema.partial();
   const routes = new Hono<AppEnv>();
   const notFound = (c: Parameters<typeof fail>[0]) =>
@@ -25,10 +27,9 @@ export function createCrudResource(resource: string, schema: z.ZodObject) {
     casbinGuard(permission, 'read'),
     zValidator('query', crudQuerySchema, zodErrorHook),
     async (c) => {
-      const query = c.req.valid('query');
-      const page = await repository.readBusiness(
+      const page = await service.list(
+        c.req.valid('query'),
         c.req.header('X-Read-Consistency'),
-        () => store.list(query),
       );
       return paginated(c, page);
     },
@@ -38,7 +39,7 @@ export function createCrudResource(resource: string, schema: z.ZodObject) {
     casbinGuard(permission, 'read'),
     zValidator('param', crudIdSchema, zodErrorHook),
     async (c) => {
-      const record = await store.get(c.req.valid('param').id);
+      const record = await service.get(c.req.valid('param').id);
       return record ? ok(c, record) : notFound(c);
     },
   );
@@ -48,7 +49,7 @@ export function createCrudResource(resource: string, schema: z.ZodObject) {
     casbinGuard(permission, 'create'),
     zValidator('json', schema, zodErrorHook),
     async (c) => {
-      const record = await store.create(c.req.valid('json'));
+      const record = await service.create(c.req.valid('json'));
       annotateAudit(c, record.id);
       return created(c, record);
     },
@@ -60,7 +61,10 @@ export function createCrudResource(resource: string, schema: z.ZodObject) {
     zValidator('param', crudIdSchema, zodErrorHook),
     zValidator('json', updateSchema, zodErrorHook),
     async (c) => {
-      const updated = await store.update(c.req.valid('param').id, c.req.valid('json'));
+      const updated = await service.update(
+        c.req.valid('param').id,
+        c.req.valid('json'),
+      );
       return updated ? ok(c, updated) : notFound(c);
     },
   );
@@ -71,7 +75,7 @@ export function createCrudResource(resource: string, schema: z.ZodObject) {
     zValidator('param', crudIdSchema, zodErrorHook),
     async (c) => {
       const { id } = c.req.valid('param');
-      return (await store.remove(id)) ? ok(c, { id, deleted: true }) : notFound(c);
+      return (await service.remove(id)) ? ok(c, { id, deleted: true }) : notFound(c);
     },
   );
 

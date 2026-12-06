@@ -18,6 +18,7 @@ export const PERMISSION_CODES = [
   'system:role:update',
   'system:role:delete',
   'system:role:assign',
+  'system:rbac:inspect',
   'system:audit:read',
   'system:menu:read',
   'system:menu:create',
@@ -70,6 +71,9 @@ export const loginSchema = z.object({
 
 export type LoginRequest = z.infer<typeof loginSchema>;
 
+export const BROWSER_AUTH_HEADER = 'X-Auth-Mode';
+export const BROWSER_AUTH_MODE = 'cookie';
+
 export const refreshTokenSchema = z.object({
   refreshToken: z.string().min(1, 'Refresh token is required').max(4096),
 });
@@ -99,6 +103,8 @@ export interface TokenPair {
 export interface LoginResponseData extends TokenPair {
   user: AuthUserProfile;
 }
+
+export type BrowserLoginResponseData = Omit<LoginResponseData, 'refreshToken'>;
 
 export interface RefreshResponseData {
   accessToken: string;

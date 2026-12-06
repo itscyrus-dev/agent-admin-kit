@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { after, before, test } from 'node:test';
+import { BROWSER_AUTH_HEADER, BROWSER_AUTH_MODE } from '@shared/auth';
 import { app } from '@server/app';
 import { validateServerConfig } from '@server/config';
 import type { openApiDocument } from '@server/lib/openapi';
@@ -100,9 +101,60 @@ test('documents all mounted operations and resolves schema references', async ()
   }
 });
 
+test('preserves tree filtering and first-value handling for department queries', async () => {
+  const { accessToken } = await login('super');
+  const path = '/system/departments';
+  const tree = await request(
+    `${path}?tree=true&tree=false&keyword=Platform&keyword=Other&status=unknown`,
+    'GET',
+    undefined,
+    accessToken,
+  );
+  const flat = await request(
+    `${path}?tree=%20true&keyword=Platform`,
+    'GET',
+    undefined,
+    accessToken,
+  );
+
+  assert.equal(tree.status, 200);
+  assert.equal(flat.status, 200);
+  const { data: roots }: { data: { id: string; children: { id: string }[] }[] } =
+    await tree.json();
+  const { data: departments }: { data: { id: string }[] } = await flat.json();
+  assert.deepEqual(
+    roots.map(({ id, children }) => ({
+      id,
+      children: children.map((child) => child.id),
+    })),
+    [{ id: 'dept-hq', children: ['dept-eng'] }],
+  );
+  assert.deepEqual(
+    departments.map(({ id }) => id),
+    ['dept-eng'],
+  );
+});
+
 test('applies user and policy authorization and requires a password for new users', async () => {
   const admin = await login('admin');
   const owner = await login('super');
+
+  const roles = await request(
+    '/system/roles?keyword=super&status=active',
+    'GET',
+    undefined,
+    owner.accessToken,
+  );
+  const repeatedRoleFilters = await request(
+    '/system/roles?keyword=super&keyword=viewer&status=active&status=disabled',
+    'GET',
+    undefined,
+    owner.accessToken,
+  );
+  assert.equal(roles.status, 200);
+  assert.equal(repeatedRoleFilters.status, 200);
+  assert.deepEqual(await repeatedRoleFilters.json(), await roles.json());
+
   const newUser = {
     username: 'audit-test',
     name: 'Audit test',
@@ -190,6 +242,113 @@ test('revokes both access and refresh tokens at logout', async () => {
   assert.equal((await request('/auth/refresh', 'POST', { refreshToken })).status, 401);
 });
 
+test('requires explicit RBAC inspection permission on both policy endpoints', async () => {
+  const viewer = await login('viewer');
+  const admin = await login('admin');
+  const owner = await login('super');
+  const query = { sub: 'role:super', obj: 'system:user', act: 'read' };
+
+  for (const token of [
+    undefined,
+    viewer.accessToken,
+    admin.accessToken,
+    owner.accessToken,
+  ]) {
+    const expected = token === owner.accessToken ? 200 : token ? 403 : 401;
+    assert.equal(
+      (await request('/rbac/policies', 'GET', undefined, token)).status,
+      expected,
+    );
+    assert.equal(
+      (await request('/rbac/enforce', 'POST', query, token)).status,
+      expected,
+    );
+  }
+});
+
+test('sets an HttpOnly refresh cookie, accepts same-origin refresh, and revokes it at logout', async () => {
+  const browserHeaders = {
+    [BROWSER_AUTH_HEADER]: BROWSER_AUTH_MODE,
+    'Sec-Fetch-Site': 'same-origin',
+  };
+  const response = await app.request(prefix + '/auth/login', {
+    method: 'POST',
+    headers: { ...jsonHeaders, ...browserHeaders },
+    body: JSON.stringify({ username: 'viewer', password: '123456' }),
+  });
+  assert.equal(response.status, 200);
+  const { data } = await response.json();
+  assert.equal(Object.hasOwn(data, 'refreshToken'), false);
+  const setCookie = response.headers.get('Set-Cookie') ?? '';
+  assert.match(setCookie, /; HttpOnly\b/);
+  assert.match(setCookie, /; SameSite=Strict\b/);
+  assert.match(setCookie, /; Path=\/api\/v1\/auth\b/);
+  assert.match(setCookie, /; Max-Age=604800\b/);
+  const cookie = setCookie.split(';', 1)[0] ?? '';
+  const headers = { ...browserHeaders, Cookie: cookie };
+  const refresh = (site: string) =>
+    app.request(prefix + '/auth/refresh', {
+      method: 'POST',
+      headers: { ...headers, 'Sec-Fetch-Site': site },
+    });
+  assert.equal((await refresh('same-site')).status, 403);
+  assert.equal((await refresh('same-origin')).status, 200);
+
+  const preflight = await app.request(prefix + '/auth/refresh', {
+    method: 'OPTIONS',
+    headers: {
+      Origin: 'https://other.example',
+      'Access-Control-Request-Method': 'POST',
+      'Access-Control-Request-Headers': BROWSER_AUTH_HEADER,
+    },
+  });
+  assert.ok(
+    !preflight.headers
+      .get('Access-Control-Allow-Headers')
+      ?.toLowerCase()
+      .includes(BROWSER_AUTH_HEADER.toLowerCase()),
+  );
+  assert.equal(
+    (
+      await app.request(prefix + '/auth/refresh', {
+        method: 'POST',
+        headers: browserHeaders,
+      })
+    ).status,
+    401,
+  );
+
+  const logout = await app.request(prefix + '/auth/logout', {
+    method: 'POST',
+    headers,
+  });
+  assert.equal(logout.status, 200);
+  assert.match(logout.headers.get('Set-Cookie') ?? '', /; Max-Age=0\b/);
+  assert.equal((await refresh('same-origin')).status, 401);
+  assert.equal(
+    (await request('/auth/me', 'GET', undefined, data.accessToken)).status,
+    401,
+  );
+});
+
+test('keeps the expired refresh token response distinct from invalid credentials', async () => {
+  const { refreshToken } = await login('viewer');
+  const now = Date.now;
+  Date.now = () => now() + 8 * 24 * 60 * 60 * 1000;
+  try {
+    const response = await request('/auth/refresh', 'POST', { refreshToken });
+    assert.equal(response.status, 401);
+    assert.deepEqual(await response.json(), {
+      code: 40101,
+      error: 'TOKEN_EXPIRED',
+      message: 'Refresh token has expired',
+      data: null,
+    });
+  } finally {
+    Date.now = now;
+  }
+});
+
 test('limits repeated sign-in requests and reports retry time', async () => {
   const now = Date.now;
   Date.now = () => Math.floor(now() / 60_000) * 60_000 + 1000;
@@ -235,6 +394,22 @@ test('stores file bytes and provides an authenticated attachment URL', async () 
   assert.equal(download.status, 200);
   assert.match(download.headers.get('Content-Disposition') ?? '', /^attachment;/);
   assert.equal(await download.text(), content);
+
+  const unsupportedForm = new FormData();
+  unsupportedForm.set(
+    'file',
+    new File(['Unsupported binary type'], 'notes.bin', {
+      type: 'application/octet-stream',
+    }),
+  );
+  const unsupported = await app.request(prefix + '/uploads', {
+    method: 'POST',
+    body: unsupportedForm,
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  assert.equal(unsupported.status, 415);
+  assert.equal((await unsupported.json()).error, 'UNSUPPORTED_MEDIA_TYPE');
+
   const oversized = await app.request(prefix + '/uploads', {
     method: 'POST',
     body: 'too large',

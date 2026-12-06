@@ -1,8 +1,49 @@
 import { z } from 'zod';
+import { firstQueryValue, pageQuerySchema } from './api';
 import { PERMISSION_CODES } from './auth';
 
 export type EntityStatus = 'active' | 'disabled';
 export type MenuType = 'directory' | 'menu' | 'button';
+
+const emptyToUndefined = (value: unknown) =>
+  typeof value === 'string' && value.trim() === '' ? undefined : value;
+
+export const listUsersQuerySchema = pageQuerySchema.extend({
+  status: z.preprocess(emptyToUndefined, z.enum(['active', 'disabled']).optional()),
+  departmentId: z.preprocess(emptyToUndefined, z.string().trim().max(64).optional()),
+  roleId: z.preprocess(emptyToUndefined, z.string().trim().max(64).optional()),
+});
+
+export const entityListQuerySchema = z.object({
+  keyword: z.preprocess(
+    (value) => emptyToUndefined(firstQueryValue(value)),
+    z.string().trim().optional(),
+  ),
+  status: z.preprocess(
+    firstQueryValue,
+    z
+      .string()
+      .trim()
+      .pipe(z.enum(['active', 'disabled']))
+      .optional()
+      .catch(undefined),
+  ),
+});
+
+export const treeListQuerySchema = entityListQuerySchema.extend({
+  tree: z.preprocess(
+    firstQueryValue,
+    z
+      .string()
+      .optional()
+      .transform((value) => value === '1' || value === 'true'),
+  ),
+});
+
+export const listRolesQuerySchema = entityListQuerySchema;
+export type EntityListQuery = z.infer<typeof entityListQuerySchema>;
+export type TreeListQuery = z.infer<typeof treeListQuerySchema>;
+export type ListRolesQuery = z.infer<typeof listRolesQuerySchema>;
 
 export interface SystemUser {
   id: string;

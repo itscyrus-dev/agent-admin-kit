@@ -1,3 +1,6 @@
+import { z } from 'zod';
+import { firstQueryValue } from './api';
+
 export type EnvironmentId = 'production' | 'staging' | 'sandbox';
 export type RegionId = 'all' | 'na' | 'eu' | 'apac';
 export type ConcreteRegionId = Exclude<RegionId, 'all'>;
@@ -42,6 +45,37 @@ export interface DashboardFilters {
   region: RegionId;
   days: WindowDays;
 }
+
+export const dashboardQuerySchema = z.object({
+  workspace: z.preprocess(
+    firstQueryValue,
+    z.string().trim().min(1).catch('acme-cloud'),
+  ),
+  environment: z.preprocess(
+    firstQueryValue,
+    z
+      .string()
+      .trim()
+      .pipe(z.enum(['production', 'staging', 'sandbox']))
+      .catch('production'),
+  ),
+  region: z.preprocess(
+    firstQueryValue,
+    z
+      .string()
+      .trim()
+      .pipe(z.enum(['all', 'na', 'eu', 'apac']))
+      .catch('all'),
+  ),
+  days: z.preprocess(
+    firstQueryValue,
+    z
+      .string()
+      .transform(Number)
+      .pipe(z.literal([7, 14, 30, 90]))
+      .catch(30),
+  ),
+});
 
 export interface OverviewMetrics {
   mrr: number;

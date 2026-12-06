@@ -66,7 +66,7 @@ First confirm the workspace is ready, then implement the following requirement s
 
 - **Full-Stack Single-Repo Architecture (`web/` + `server/` + `shared/`)**: Frontend and backend share exact TypeScript interfaces and Zod validation schemas via `@shared/*`.
 - **HonoJS REST API & Unified Response Envelope**: Every endpoint returns `{ code, message, error, data }` with HTTP status alignment, Zod request validation (`zValidator` + `zodErrorHook`), and structured error codes (`shared/api.ts`).
-- **JWT Authentication (`hono/jwt`)**: Access + refresh token pair (`HS256`), single-flight automatic 401 refresh & retry in [`web/src/lib/http.ts`](web/src/lib/http.ts), persistent session revocation on logout, session restore, and one-click account switching in demo mode.
+- **JWT Authentication (`hono/jwt`)**: Browser refresh tokens use an HttpOnly cookie, with Secure required in production. API clients can use a JSON token pair. The web client shares refresh requests, retries expired sessions, and revokes the session on logout.
 - **Real Casbin RBAC Enforcement**:
   - Backend [`server/lib/casbin.ts`](server/lib/casbin.ts) runs a live Casbin `Enforcer` (`keyMatch2` resource matching + `role:super` bypass) enforced on protected business routes via `casbinGuard(obj, act)`.
   - Updating a role's permissions in **Roles & RBAC** immediately syncs the live Casbin enforcer and refreshes active user permissions.
@@ -164,18 +164,19 @@ Stop containers with `pnpm docker:down` (`docker compose down -v` to also wipe t
 
 ### Production Deployment
 
-Set these variables in the environment used by `docker compose -f docker-compose.prod.yml up -d --build`.
+Set the variables below in your deployment environment. To use an env file, copy `.env.example` to `.env.production.local` and fill in the connection settings. Production Compose connects to the configured PostgreSQL service.
 
 | Variable                                            | Purpose                                                                                                                         |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `POSTGRES_PASSWORD`                                 | Password for the bundled PostgreSQL instance. Use a unique value.                                                               |
-| `DATABASE_URL`                                      | PostgreSQL connection URL. For the bundled instance, use `postgres:5432` as the host and port and URL-encode credentials.       |
+| `DATABASE_URL`                                      | PostgreSQL writer URL, including provider-supplied TLS settings.                                                                |
+| `DATABASE_READ_URL`                                 | Optional read-only endpoint for the same database.                                                                              |
+| `QUEUE_DRIVER`, `REDIS_URL`                         | Set `QUEUE_DRIVER=redis` and supply the Redis URL when enabling the BullMQ Worker.                                              |
 | `JWT_SECRET`                                        | Unique signing secret of at least 32 characters. Generate one with `openssl rand -hex 32`.                                      |
 | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | Initial administrator credentials. Use at least 16 characters for the password. Remove both variables after bootstrap succeeds. |
 | `BOOTSTRAP_ADMIN_USERNAME`                          | Initial administrator login, which defaults to `owner`.                                                                         |
 | `CORS_ORIGINS`                                      | Optional comma-separated origins for browser clients hosted on other domains, when running the API directly.                    |
 
-The production stack exposes the app and API through Nginx on `WEB_PORT` (8080 by default). Terminate HTTPS at your ingress. The API and PostgreSQL containers communicate over the internal Compose network. Production requires PostgreSQL and checks signing configuration before listening.
+Start the API and Web with `docker compose --env-file .env.production.local -f docker-compose.prod.yml up -d --build`. For the Worker, add `-f docker-compose.jobs.yml --profile jobs` before `up`. The stack serves the app and API on the same origin through Nginx on `WEB_PORT` (8080 by default). Terminate HTTPS at your ingress. Configure trusted ingress addresses in Nginx if a load balancer forwards client addresses. [Deployment options and login configuration](docs/BACKEND_TOOLING.md)
 
 On upgrade, the API disables legacy seeded accounts that still use the original demo password. Set bootstrap credentials before upgrading a deployment that has no separately secured super administrator. Existing JWTs require a fresh sign-in. Older upload records still expose their metadata. Files whose bytes were never stored need to be uploaded again.
 
@@ -262,7 +263,7 @@ API endpoints live under `/api/v1`. Business JSON responses use the envelope def
 - **System Menus**: `GET (?tree=1) / POST / PUT /:id / DELETE /:id` at `/api/v1/system/menus`
 - **Departments**: `GET (?tree=1) / POST / PUT /:id / DELETE /:id` at `/api/v1/system/departments`
 - **Dictionaries**: Types & `/:code/items` CRUD at `/api/v1/system/dicts`
-- **RBAC Lab**: `GET /api/v1/rbac/policies`, `POST /api/v1/rbac/enforce`
+- **RBAC Lab**: `GET /api/v1/rbac/policies` and `POST /api/v1/rbac/enforce` require `system:rbac:inspect`.
 - **File Uploads**: `GET / GET /:id / POST (multipart) / DELETE /:id` at `/api/v1/uploads`
 - **Dashboard**: `GET /api/v1/dashboard/workspaces`, `GET /api/v1/dashboard/snapshot`
 

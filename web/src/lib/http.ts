@@ -1,7 +1,20 @@
-import { ErrorCode, type ApiResponse, type RefreshResponseData } from '@shared/index';
+import { ErrorCode, type ApiResponse } from '@shared/api';
+import {
+  BROWSER_AUTH_HEADER,
+  BROWSER_AUTH_MODE,
+  type RefreshResponseData,
+} from '@shared/auth';
 
 const ACCESS_TOKEN_STORAGE_KEY = 'react-admin-access-token';
 const REFRESH_TOKEN_STORAGE_KEY = 'react-admin-refresh-token';
+
+export const browserAuthOptions = {
+  mode: 'same-origin',
+  credentials: 'same-origin',
+  headers: { [BROWSER_AUTH_HEADER]: BROWSER_AUTH_MODE },
+  skipAuth: true,
+  skipAuthRefresh: true,
+} as const;
 
 export type QueryParamValue = string | number | boolean | null | undefined;
 
@@ -78,25 +91,16 @@ export function getAccessToken(): string | null {
   return readStorage(ACCESS_TOKEN_STORAGE_KEY);
 }
 
-export function getRefreshToken(): string | null {
-  return readStorage(REFRESH_TOKEN_STORAGE_KEY);
-}
+// Remove refresh tokens from browser sessions created before the cookie migration.
+removeStorage(REFRESH_TOKEN_STORAGE_KEY);
 
-export function setAuthTokens(tokens: {
-  accessToken: string;
-  refreshToken?: string | null;
-}): void {
-  writeStorage(ACCESS_TOKEN_STORAGE_KEY, tokens.accessToken);
-  if (tokens.refreshToken !== undefined) {
-    if (tokens.refreshToken) {
-      writeStorage(REFRESH_TOKEN_STORAGE_KEY, tokens.refreshToken);
-    } else {
-      removeStorage(REFRESH_TOKEN_STORAGE_KEY);
-    }
-  }
+export function setAccessToken(token: string): void {
+  authGeneration += 1;
+  writeStorage(ACCESS_TOKEN_STORAGE_KEY, token);
 }
 
 export function clearAuthTokens(): void {
+  authGeneration += 1;
   removeStorage(ACCESS_TOKEN_STORAGE_KEY);
   removeStorage(REFRESH_TOKEN_STORAGE_KEY);
 }
@@ -104,7 +108,9 @@ export function clearAuthTokens(): void {
 type AuthFailureCallback = () => void;
 
 let authFailureHandler: AuthFailureCallback | null = null;
-let refreshInFlight: Promise<string | null> | null = null;
+let authGeneration = 0;
+let refreshInFlight: { generation: number; promise: Promise<string | null> } | null =
+  null;
 
 export function registerAuthFailureHandler(
   callback: AuthFailureCallback | null,
@@ -202,55 +208,38 @@ function serializeRequestBody(body: unknown, headers: Headers): BodyInit | undef
 }
 
 async function refreshAccessTokenSingleFlight(): Promise<string | null> {
-  if (refreshInFlight) {
-    return refreshInFlight;
+  const generation = authGeneration;
+  if (refreshInFlight?.generation === generation) {
+    return refreshInFlight.promise;
   }
 
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) {
-    clearAuthTokens();
-    notifyAuthFailure();
-    return null;
-  }
-
-  refreshInFlight = (async () => {
+  const promise = (async () => {
     try {
-      const response = await fetch(buildRequestUrl('/auth/refresh'), {
+      const result = await apiRequest<RefreshResponseData>('/auth/refresh', {
+        ...browserAuthOptions,
         method: 'POST',
-        cache: 'no-store',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ refreshToken }),
       });
-
-      const payload = await parseJsonBody(response);
-      if (
-        response.ok &&
-        isApiResponseEnvelope<RefreshResponseData>(payload) &&
-        payload.code === ErrorCode.OK &&
-        payload.data &&
-        typeof payload.data.accessToken === 'string' &&
-        payload.data.accessToken.length > 0
-      ) {
-        setAuthTokens({ accessToken: payload.data.accessToken });
-        return payload.data.accessToken;
+      if (generation === authGeneration && result?.accessToken) {
+        writeStorage(ACCESS_TOKEN_STORAGE_KEY, result.accessToken);
+        return result.accessToken;
       }
-
-      clearAuthTokens();
-      notifyAuthFailure();
-      return null;
-    } catch {
-      clearAuthTokens();
-      notifyAuthFailure();
-      return null;
+    } catch (error) {
+      if (
+        generation === authGeneration &&
+        error instanceof HttpApiError &&
+        error.status === 401
+      ) {
+        clearAuthTokens();
+        notifyAuthFailure();
+      }
     } finally {
-      refreshInFlight = null;
+      if (refreshInFlight?.generation === generation) refreshInFlight = null;
     }
+    return null;
   })();
 
-  return refreshInFlight;
+  refreshInFlight = { generation, promise };
+  return promise;
 }
 
 export async function apiRequest<T>(

@@ -11,9 +11,8 @@ import { authApi } from '@/lib/adminApi';
 import {
   clearAuthTokens,
   getAccessToken,
-  getRefreshToken,
   registerAuthFailureHandler,
-  setAuthTokens,
+  setAccessToken,
 } from '@/lib/http';
 import { DEMO_MODE } from './demoMode';
 import { AuthContext, type AuthContextValue, type LoginCredentials } from './context';
@@ -161,20 +160,16 @@ export function AuthProvider({ children }: AuthProviderProps) {
     isBootstrappingRef.current = true;
 
     async function bootstrapSession() {
-      const existingToken = getAccessToken();
-      if (existingToken) {
-        try {
-          const me = await authApi.me();
-          if (cancelled) return;
-          setUser(me.user);
-          setCasbinRoles(me.casbinRoles);
-          setSignedOut(false);
-          setAuthError(null);
-          return;
-        } catch {
-          clearAuthTokens();
-        }
+      const me = await authApi.me().catch(() => null);
+      if (cancelled) return;
+      if (me) {
+        setUser(me.user);
+        setCasbinRoles(me.casbinRoles);
+        setSignedOut(false);
+        setAuthError(null);
+        return;
       }
+      clearAuthTokens();
 
       if (!DEMO_MODE || hasLoginUrlFlag() || readSession(SIGNED_OUT_KEY) === '1') {
         if (cancelled) return;
@@ -188,10 +183,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           password: DEFAULT_DEMO_PASSWORD,
         });
         if (cancelled) return;
-        setAuthTokens({
-          accessToken: loginData.accessToken,
-          refreshToken: loginData.refreshToken,
-        });
+        setAccessToken(loginData.accessToken);
         const me = await authApi.me().catch(() => null);
         if (cancelled) return;
         setUser(me?.user ?? loginData.user);
@@ -236,10 +228,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         password,
       });
 
-      setAuthTokens({
-        accessToken: loginData.accessToken,
-        refreshToken: loginData.refreshToken,
-      });
+      setAccessToken(loginData.accessToken);
 
       removeSession(SIGNED_OUT_KEY);
       removeSession(LOCK_STORAGE_KEY);
@@ -276,9 +265,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
   );
 
   const logout = useCallback(async () => {
-    const refreshToken = getRefreshToken();
     try {
-      await authApi.logout(refreshToken);
+      await authApi.logout();
     } catch {
       // Logout proceeds locally even if the network request fails
     } finally {

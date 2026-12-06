@@ -124,7 +124,11 @@ function getLineNumber(sourceFile: ts.SourceFile, pos: number): number {
   return sourceFile.getLineAndCharacterOfPosition(pos).line + 1;
 }
 
-function collectTsFiles(rootDir: string, relativeStartDir: string): string[] {
+function collectSourceFiles(
+  rootDir: string,
+  relativeStartDir: string,
+  extensions: readonly string[] = ['.ts', '.tsx'],
+): string[] {
   const startDir = path.join(rootDir, relativeStartDir);
   if (!fs.existsSync(startDir)) {
     return [];
@@ -141,10 +145,7 @@ function collectTsFiles(rootDir: string, relativeStartDir: string): string[] {
       const fullPath = path.join(currentDir, entry.name);
       if (entry.isDirectory()) {
         walk(fullPath);
-      } else if (
-        entry.isFile() &&
-        (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx'))
-      ) {
+      } else if (entry.isFile() && extensions.includes(path.extname(entry.name))) {
         results.push(toPosixPath(path.relative(rootDir, fullPath)));
       }
     }
@@ -513,9 +514,9 @@ export function checkAiConventions(
   const absRoot = path.resolve(rootDir);
   const violations: ConventionViolation[] = [];
 
-  const webFiles = collectTsFiles(absRoot, 'web/src');
-  const serverFiles = collectTsFiles(absRoot, 'server');
-  const sharedFiles = collectTsFiles(absRoot, 'shared');
+  const webFiles = collectSourceFiles(absRoot, 'web/src');
+  const serverFiles = collectSourceFiles(absRoot, 'server', ['.ts', '.tsx', '.sql']);
+  const sharedFiles = collectSourceFiles(absRoot, 'shared');
 
   const allSourceFiles = Array.from(
     new Set([...webFiles, ...serverFiles, ...sharedFiles]),
@@ -524,6 +525,18 @@ export function checkAiConventions(
   for (const relPath of allSourceFiles) {
     const fullPath = path.join(absRoot, relPath);
     const content = fs.readFileSync(fullPath, 'utf8');
+    if (relPath.startsWith('server/')) {
+      const lineCount =
+        content.split(/\r\n|\r|\n/).length - Number(/[\r\n]$/.test(content));
+      if (lineCount >= 1000) {
+        violations.push({
+          rule: 'server-file-line-count',
+          file: relPath,
+          message: `Server source has ${lineCount} lines. Keep it under 1000 by separating responsibilities.`,
+        });
+      }
+    }
+    if (relPath.endsWith('.sql')) continue;
     const scriptKind = relPath.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
     const sourceFile = ts.createSourceFile(
       fullPath,

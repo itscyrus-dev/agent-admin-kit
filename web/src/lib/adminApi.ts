@@ -1,10 +1,8 @@
 import type { PageQuery, PageResult } from '@shared/api';
 import type {
   AuthMeResponseData,
+  BrowserLoginResponseData,
   LoginRequest,
-  LoginResponseData,
-  RefreshResponseData,
-  RefreshTokenRequest,
 } from '@shared/auth';
 import type {
   DashboardFilters,
@@ -37,7 +35,7 @@ import type {
   UpdateUserInput,
 } from '@shared/rbac';
 import type { UploadedFileRecord } from '@shared/upload';
-import { http } from './http';
+import { browserAuthOptions, http } from './http';
 
 export interface DeleteEntityResult {
   id: string;
@@ -91,26 +89,16 @@ function normalizeStatusParam(
 }
 
 export const authApi = {
-  login(input: LoginRequest): Promise<LoginResponseData> {
-    return http.post<LoginResponseData>('/auth/login', input, {
-      skipAuth: true,
-      skipAuthRefresh: true,
-    });
-  },
-
-  refresh(input: RefreshTokenRequest): Promise<RefreshResponseData> {
-    return http.post<RefreshResponseData>('/auth/refresh', input, {
-      skipAuth: true,
-      skipAuthRefresh: true,
-    });
-  },
-
-  logout(refreshToken?: string | null): Promise<LogoutResult> {
-    return http.post<LogoutResult>(
-      '/auth/logout',
-      refreshToken ? { refreshToken } : {},
-      { skipAuthRefresh: true },
+  login(input: LoginRequest): Promise<BrowserLoginResponseData> {
+    return http.post<BrowserLoginResponseData>(
+      '/auth/login',
+      input,
+      browserAuthOptions,
     );
+  },
+
+  logout(): Promise<LogoutResult> {
+    return http.post<LogoutResult>('/auth/logout', undefined, browserAuthOptions);
   },
 
   me(): Promise<AuthMeResponseData> {

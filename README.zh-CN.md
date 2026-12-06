@@ -66,7 +66,7 @@
 
 - **全栈单仓架构（`web/` + `server/` + `shared/`）**：前后端通过 `@shared/*` 共享同一套 TypeScript 类型与 Zod 校验契约。
 - **HonoJS REST API 与统一响应封装**：所有接口统一返回 `{ code, message, error, data }`，结合 `zValidator` + `zodErrorHook` 与结构化错误码（[`shared/api.ts`](shared/api.ts)）。
-- **JWT 双令牌鉴权（`hono/jwt`）**：支持 Access / Refresh Token（`HS256`）、[`web/src/lib/http.ts`](web/src/lib/http.ts) 单飞无感 401 刷新重试、退出吊销、会话恢复与演示账号一键切换。
+- **JWT 双令牌鉴权（`hono/jwt`）**：浏览器通过 HttpOnly Cookie 保存刷新令牌，生产环境要求 Secure。API 客户端可继续使用 JSON 双令牌。浏览器支持合并并发刷新、自动重试和退出吊销。
 - **真 Casbin RBAC 权限控制**：
   - 后端 [`server/lib/casbin.ts`](server/lib/casbin.ts) 运行实时 Casbin `Enforcer`（支持 `keyMatch2` 资源匹配与 `role:super` 通配），在受保护业务路由上通过 `casbinGuard(obj, act)` 强校验。
   - 在**角色与权限**中修改角色权限后实时同步 Casbin 策略并刷新在线权限。
@@ -164,18 +164,19 @@ pnpm docker:up
 
 ### 生产部署
 
-设置以下环境变量后，运行 `docker compose -f docker-compose.prod.yml up -d --build`。
+在部署环境设置下列变量。使用环境文件时，可将 `.env.example` 复制为 `.env.production.local`，再填入服务连接配置。生产 Compose 会连接指定的 PostgreSQL 服务。
 
-| 变量                                                | 用途                                                                                          |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `POSTGRES_PASSWORD`                                 | Compose 内置 PostgreSQL 的独立密码。                                                          |
-| `DATABASE_URL`                                      | 数据库连接地址。使用内置 PostgreSQL 时，主机和端口为 `postgres:5432`，账号密码需要 URL 编码。 |
-| `JWT_SECRET`                                        | 至少 32 字符的随机签名密钥，可用 `openssl rand -hex 32` 生成。                                |
-| `BOOTSTRAP_ADMIN_EMAIL`、`BOOTSTRAP_ADMIN_PASSWORD` | 初始化管理员的邮箱和至少 16 字符的密码。初始化成功后移除这两个变量。                          |
-| `BOOTSTRAP_ADMIN_USERNAME`                          | 初始管理员用户名，默认 `owner`。                                                              |
-| `CORS_ORIGINS`                                      | API 单独运行时可配置，填逗号分隔的跨域浏览器来源。                                            |
+| 变量                                                | 用途                                                                   |
+| --------------------------------------------------- | ---------------------------------------------------------------------- |
+| `DATABASE_URL`                                      | PostgreSQL 主库连接地址，使用托管服务提供的 TLS 参数。                 |
+| `DATABASE_READ_URL`                                 | 同一数据库的可选只读地址。                                             |
+| `QUEUE_DRIVER`、`REDIS_URL`                         | 启用 BullMQ Worker 时设置 `QUEUE_DRIVER=redis` 并填入 Redis 连接地址。 |
+| `JWT_SECRET`                                        | 至少 32 字符的随机签名密钥，可用 `openssl rand -hex 32` 生成。         |
+| `BOOTSTRAP_ADMIN_EMAIL`、`BOOTSTRAP_ADMIN_PASSWORD` | 初始化管理员的邮箱和至少 16 字符的密码。初始化成功后移除这两个变量。   |
+| `BOOTSTRAP_ADMIN_USERNAME`                          | 初始管理员用户名，默认 `owner`。                                       |
+| `CORS_ORIGINS`                                      | API 单独运行时可配置，填逗号分隔的跨域浏览器来源。                     |
 
-生产环境经 Nginx 发布 Web 和 API，默认端口为 `WEB_PORT=8080`。在入口代理配置 HTTPS。API 与 PostgreSQL 通过 Compose 内网通信。服务启动前会校验 JWT 密钥和数据库配置。
+运行 `docker compose --env-file .env.production.local -f docker-compose.prod.yml up -d --build` 启动 API 和 Web。需要 Worker 时，在 `up` 前加上 `-f docker-compose.jobs.yml --profile jobs`。生产环境经 Nginx 同源发布 Web 和 API，默认端口为 `WEB_PORT=8080`。在入口代理配置 HTTPS。如果经过负载均衡器，在 Nginx 配置可信入口地址以识别实际来源。 [部署和登录配置](docs/BACKEND_TOOLING.md)
 
 升级时，仍使用原始演示密码的种子账号会被停用。如果现有部署缺少已设置独立密码的超级管理员，升级前请配置初始管理员。旧 JWT 需要重新登录。旧上传记录保留元数据，之前未保存的文件正文需要重新上传。
 
@@ -261,7 +262,7 @@ DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/react_admin pnpm db:m
 - **系统菜单**：`GET (?tree=1) / POST / PUT /:id / DELETE /:id` → `/api/v1/system/menus`
 - **组织部门**：`GET (?tree=1) / POST / PUT /:id / DELETE /:id` → `/api/v1/system/departments`
 - **数据字典**：字典类型与 `/:code/items` 增删改查 → `/api/v1/system/dicts`
-- **RBAC 实验室**：`GET /api/v1/rbac/policies`、`POST /api/v1/rbac/enforce`
+- **RBAC 实验室**：`GET /api/v1/rbac/policies` 和 `POST /api/v1/rbac/enforce` 均需 `system:rbac:inspect`。
 - **文件上传**：`GET / GET /:id / POST (multipart) / DELETE /:id` → `/api/v1/uploads`
 - **仪表盘数据**：`GET /api/v1/dashboard/workspaces`、`GET /api/v1/dashboard/snapshot`
 

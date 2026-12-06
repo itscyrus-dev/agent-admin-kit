@@ -307,7 +307,7 @@ export const NAV_ITEMS: readonly NavItemConfig[] = [
     groupLabelKey: 'nav.group.demos',
     groupIcon: IconComponents,
     icon: IconKey,
-    permission: 'demo:access:view',
+    permission: 'system:rbac:inspect',
   },
   // </demos-only>
 ] as const;

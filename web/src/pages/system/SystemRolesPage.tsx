@@ -141,6 +141,7 @@ export function SystemRolesPage() {
   const [permSubmitting, setPermSubmitting] = useState(false);
 
   const canReadMenus = hasPermission('system:menu:read');
+  const canInspectRbac = hasPermission('system:rbac:inspect');
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -196,7 +197,7 @@ export function SystemRolesPage() {
     async function fetchMenusAndCasbin() {
       const [menuRes, casbinRes] = await Promise.allSettled([
         canReadMenus ? menusApi.listTree() : Promise.resolve([]),
-        rbacApi.getPolicies(),
+        canInspectRbac ? rbacApi.getPolicies() : Promise.resolve(null),
       ]);
 
       if (cancelled) return;
@@ -223,7 +224,7 @@ export function SystemRolesPage() {
     return () => {
       cancelled = true;
     };
-  }, [canReadMenus, casbinReloadToken, casbinQueryKey]);
+  }, [canReadMenus, canInspectRbac, casbinQueryKey]);
 
   const reloadAll = useCallback(() => {
     setRolesReloadToken((n) => n + 1);
@@ -667,24 +668,26 @@ export function SystemRolesPage() {
             minWidthClassName="min-w-[820px]"
             toolbarRight={
               <>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setCasbinDrawerOpen(true)}
-                  className="touch-target h-8 rounded-full border-0 bg-[var(--control-bg)] px-3 text-xs font-medium text-foreground hover:bg-[var(--control-bg-hover)]"
-                >
-                  <IconShieldCheck aria-hidden="true" data-icon="inline-start" />
-                  <span>{t('sysRoles.viewCasbin')}</span>
-                  {casbinSnapshot ? (
-                    <Badge
-                      variant="secondary"
-                      className="h-4 border-0 bg-background/80 px-1.5 text-[10px] text-foreground tabular-nums"
-                    >
-                      {formatInt(casbinSnapshot.policies.length)}
-                    </Badge>
-                  ) : null}
-                </Button>
+                {canInspectRbac ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setCasbinDrawerOpen(true)}
+                    className="touch-target h-8 rounded-full border-0 bg-[var(--control-bg)] px-3 text-xs font-medium text-foreground hover:bg-[var(--control-bg-hover)]"
+                  >
+                    <IconShieldCheck aria-hidden="true" data-icon="inline-start" />
+                    <span>{t('sysRoles.viewCasbin')}</span>
+                    {casbinSnapshot ? (
+                      <Badge
+                        variant="secondary"
+                        className="h-4 border-0 bg-background/80 px-1.5 text-[10px] text-foreground tabular-nums"
+                      >
+                        {formatInt(casbinSnapshot.policies.length)}
+                      </Badge>
+                    ) : null}
+                  </Button>
+                ) : null}
 
                 <AccessControl code="system:role:create">
                   <Button
@@ -703,7 +706,10 @@ export function SystemRolesPage() {
         </CardContent>
       </Card>
 
-      <Sheet open={casbinDrawerOpen} onOpenChange={setCasbinDrawerOpen}>
+      <Sheet
+        open={canInspectRbac && casbinDrawerOpen}
+        onOpenChange={setCasbinDrawerOpen}
+      >
         <SheetContent
           side="right"
           className="flex w-full flex-col gap-0 border-l border-border/80 bg-card p-0 shadow-2xl sm:max-w-[740px]"
