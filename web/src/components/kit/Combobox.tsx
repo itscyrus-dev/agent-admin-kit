@@ -57,14 +57,12 @@ export function Combobox({
           disabled={disabled}
           data-slot="combobox-trigger"
           className={cn(
-            'h-9 w-full justify-between rounded-xl border border-transparent bg-[var(--control-bg)] px-3 text-sm font-normal text-foreground shadow-none hover:bg-[var(--control-bg-hover)] focus-visible:border-primary',
+            'h-9 w-full justify-between rounded-xl border border-transparent bg-[var(--control-bg)] px-3 text-[0.8125rem] leading-5 font-normal text-foreground shadow-none hover:bg-[var(--control-bg-hover)] focus-visible:border-primary',
             open && 'border-primary',
             className,
           )}
         >
-          <span
-            className={cn('truncate', !selected && 'text-xs text-muted-foreground')}
-          >
+          <span className={cn('truncate', !selected && 'text-muted-foreground/75')}>
             {selected ? selected.label : placeholder}
           </span>
 
