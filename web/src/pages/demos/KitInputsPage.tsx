@@ -1,5 +1,6 @@
 import {
   IconAdjustments,
+  IconCalendar,
   IconIcons,
   IconKey,
   IconSearch,
@@ -9,6 +10,7 @@ import {
 import { useState } from 'react';
 import {
   Combobox,
+  DateTimeRangePicker,
   DynamicIcon,
   IconPicker,
   KeyValueEditor,
@@ -16,6 +18,7 @@ import {
   StatusBadge,
   TagInput,
   type ComboboxOption,
+  type DateTimeRangeValue,
   type KeyValuePair,
 } from '@/components/kit';
 import {
@@ -68,6 +71,7 @@ export function KitInputsPage() {
   const [rateLimit, setRateLimit] = useState<number[]>([65]);
   const [budgetRange, setBudgetRange] = useState<number[]>([20, 80]);
   const [selectedIcon, setSelectedIcon] = useState('sparkles');
+  const [dateRange, setDateRange] = useState<DateTimeRangeValue | null>(null);
   const [kvPairs, setKvPairs] = useState<KeyValuePair[]>([
     { id: 'kv-1', key: 'X-Agent-Source', value: 'agent-admin-kit' },
     { id: 'kv-2', key: 'X-Trace-Region', value: 'ap-southeast-1' },
@@ -82,7 +86,7 @@ export function KitInputsPage() {
             ? '覆盖后台高频复合输入场景：可搜索下拉 Combobox、多标签输入 TagInput、验证码 InputOTP、数值滑块 Slider、动态键值 KeyValueEditor 与图标选择器 IconPicker。'
             : 'Composite admin inputs: searchable Combobox, TagInput, InputOTP, Slider, KeyValueEditor, and IconPicker.'
         }
-        badge={<StatusBadge tone="accent" label="6 Controls" />}
+        badge={<StatusBadge tone="accent" label="7 Controls" />}
       />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -271,6 +275,29 @@ export function KitInputsPage() {
                 </span>
               </div>
             </div>
+          </CardContent>
+        </Card>
+        <Card className="glass-panel min-w-0 gap-3 rounded-2xl ring-0 lg:col-span-2">
+          <CardHeader className="pb-0">
+            <CardTitle className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
+              <IconCalendar aria-hidden="true" className="size-4 text-primary" />
+              <span>DateTimeRangePicker</span>
+            </CardTitle>
+            <CardDescription className="text-xs">
+              {isZh
+                ? '双月日历 + 时分输入 + 快捷范围侧栏，适用于用户、订单与日志列表的时间区间筛选。'
+                : 'Dual-month calendar with HH:mm time fields and quick-range presets for admin list filters.'}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3 pt-0">
+            <div>
+              <DateTimeRangePicker value={dateRange} onChange={setDateRange} />
+            </div>
+            <p className="m-0 font-mono text-xs text-muted-foreground tabular-nums">
+              {dateRange
+                ? `${new Date(dateRange.from).toISOString()} ~ ${new Date(dateRange.to).toISOString()}`
+                : 'value: null'}
+            </p>
           </CardContent>
         </Card>
       </div>

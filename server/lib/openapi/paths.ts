@@ -105,6 +105,8 @@ add(
       status: z.enum(['active', 'disabled']).optional(),
       departmentId: z.string().max(64).optional(),
       roleId: z.string().max(64).optional(),
+      createdFrom: z.coerce.number().int().nonnegative().optional(),
+      createdTo: z.coerce.number().int().nonnegative().optional(),
     }),
   },
 );
@@ -198,6 +200,8 @@ crud('/system/users', 'users', 'system:user', {
     status: status.optional(),
     departmentId: string.optional(),
     roleId: string.optional(),
+    createdFrom: z.coerce.number().int().nonnegative().optional(),
+    createdTo: z.coerce.number().int().nonnegative().optional(),
   }),
 });
 add('patch', '/system/users/{id}/status', 'Update account status', user, {

@@ -31,11 +31,13 @@ import {
   CrudSearchForm,
   CrudSearchSelect,
   DataTable,
+  DateTimeRangePicker,
   Popconfirm,
   StatusBadge,
   type CrudSearchField,
   type DataTableLabels,
   type DataTablePaginationLabels,
+  type DateTimeRangeValue,
 } from '@/components/kit';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -139,6 +141,7 @@ function downloadUsersCsv(
     'Department',
     'Roles',
     'Status',
+    'Created At',
     'Last Login',
   ];
 
@@ -153,6 +156,7 @@ function downloadUsersCsv(
         user.departmentName,
         user.roleNames.join(' / '),
         user.status,
+        formatTimestamp(user.createdAt),
         user.lastLoginAt ? formatTimestamp(user.lastLoginAt) : neverLabel,
       ]
         .map(escapeCsvCell)
@@ -205,6 +209,7 @@ export function SystemUsersPage() {
   const [statusFilter, setStatusFilter] = useState<'all' | EntityStatus>('all');
   const [departmentFilter, setDepartmentFilter] = useState<string>('all');
   const [roleFilter, setRoleFilter] = useState<string>('all');
+  const [createdRange, setCreatedRange] = useState<DateTimeRangeValue | null>(null);
   const [searchOpen, setSearchOpen] = useState(true);
   const [reloadToken, setReloadToken] = useState(0);
   const [metaReloadToken, setMetaReloadToken] = useState(0);
@@ -246,6 +251,8 @@ export function SystemUsersPage() {
         statusFilter,
         departmentFilter,
         roleFilter,
+        createdRange?.from ?? null,
+        createdRange?.to ?? null,
         reloadToken,
       ]),
     [
@@ -255,6 +262,8 @@ export function SystemUsersPage() {
       statusFilter,
       departmentFilter,
       roleFilter,
+      createdRange?.from,
+      createdRange?.to,
       reloadToken,
     ],
   );
@@ -272,6 +281,8 @@ export function SystemUsersPage() {
           status: statusFilter,
           departmentId: departmentFilter === 'all' ? undefined : departmentFilter,
           roleId: roleFilter === 'all' ? undefined : roleFilter,
+          createdFrom: createdRange?.from,
+          createdTo: createdRange?.to,
         });
         if (cancelled) return;
         setUsersPage(result);
@@ -301,6 +312,8 @@ export function SystemUsersPage() {
     statusFilter,
     departmentFilter,
     roleFilter,
+    createdRange?.from,
+    createdRange?.to,
     reloadToken,
     queryKey,
   ]);
@@ -519,6 +532,8 @@ export function SystemUsersPage() {
         status: statusFilter,
         departmentId: departmentFilter === 'all' ? undefined : departmentFilter,
         roleId: roleFilter === 'all' ? undefined : roleFilter,
+        createdFrom: createdRange?.from,
+        createdTo: createdRange?.to,
       });
       downloadUsersCsv(items, formatTimestamp, t('sysUsers.neverLoggedIn'));
       showToast({
@@ -659,6 +674,16 @@ export function SystemUsersPage() {
             />
           );
         },
+      }),
+      userColumnHelper.accessor('createdAt', {
+        id: 'createdAt',
+        header: t('sysUsers.col.createdAt'),
+        meta: { label: t('sysUsers.col.createdAt') },
+        cell: ({ row }) => (
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {formatTimestamp(row.original.createdAt)}
+          </span>
+        ),
       }),
       userColumnHelper.accessor('lastLoginAt', {
         id: 'lastLoginAt',
@@ -819,7 +844,8 @@ export function SystemUsersPage() {
     searchInput.trim() ||
     departmentFilter !== 'all' ||
     roleFilter !== 'all' ||
-    statusFilter !== 'all',
+    statusFilter !== 'all' ||
+    createdRange !== null,
   );
 
   const handleSearchSubmit = () => {
@@ -834,6 +860,7 @@ export function SystemUsersPage() {
     setDepartmentFilter('all');
     setRoleFilter('all');
     setStatusFilter('all');
+    setCreatedRange(null);
     setPage(1);
   };
 
@@ -852,7 +879,7 @@ export function SystemUsersPage() {
             setSearchInput(event.target.value);
             setPage(1);
           }}
-          className="h-9 w-full rounded-xl px-3 text-[13px] sm:w-56"
+          className="h-9 w-full rounded-xl px-3 sm:w-56"
         />
       ),
     },
@@ -924,6 +951,22 @@ export function SystemUsersPage() {
         />
       ),
     },
+    {
+      key: 'createdAt',
+      label: t('sysUsers.field.createdAt'),
+      htmlFor: `${formIdPrefix}-search-created-at`,
+      content: (
+        <DateTimeRangePicker
+          id={`${formIdPrefix}-search-created-at`}
+          ariaLabel={t('sysUsers.field.createdAt')}
+          value={createdRange}
+          onChange={(next) => {
+            setCreatedRange(next);
+            setPage(1);
+          }}
+        />
+      ),
+    },
   ];
 
   return (
@@ -980,7 +1023,7 @@ export function SystemUsersPage() {
             onRefresh={triggerReload}
             refreshing={loading}
             labels={tableLabels}
-            minWidthClassName="min-w-[820px]"
+            minWidthClassName="min-w-[940px]"
             toolbarRight={
               <>
                 <AccessControl code="system:user:export">
@@ -1196,7 +1239,7 @@ export function SystemUsersPage() {
               >
                 <SelectTrigger
                   id={`${formIdPrefix}-department`}
-                  className="h-9 w-full rounded-lg border border-input bg-transparent px-3 text-sm"
+                  className="h-9 w-full rounded-lg border border-input bg-transparent px-3"
                 >
                   <SelectValue placeholder={t('sysUsers.field.department')} />
                 </SelectTrigger>
@@ -1229,7 +1272,7 @@ export function SystemUsersPage() {
               >
                 <SelectTrigger
                   id={`${formIdPrefix}-status`}
-                  className="h-9 w-full rounded-lg border border-input bg-transparent px-3 text-sm"
+                  className="h-9 w-full rounded-lg border border-input bg-transparent px-3"
                 >
                   <SelectValue />
                 </SelectTrigger>

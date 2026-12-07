@@ -8,11 +8,29 @@ export type MenuType = 'directory' | 'menu' | 'button';
 const emptyToUndefined = (value: unknown) =>
   typeof value === 'string' && value.trim() === '' ? undefined : value;
 
-export const listUsersQuerySchema = pageQuerySchema.extend({
-  status: z.preprocess(emptyToUndefined, z.enum(['active', 'disabled']).optional()),
-  departmentId: z.preprocess(emptyToUndefined, z.string().trim().max(64).optional()),
-  roleId: z.preprocess(emptyToUndefined, z.string().trim().max(64).optional()),
-});
+const optionalEpochMsSchema = z.preprocess(
+  (value) => emptyToUndefined(firstQueryValue(value)),
+  z.coerce.number().int().nonnegative().optional(),
+);
+
+export const listUsersQuerySchema = pageQuerySchema
+  .extend({
+    status: z.preprocess(emptyToUndefined, z.enum(['active', 'disabled']).optional()),
+    departmentId: z.preprocess(emptyToUndefined, z.string().trim().max(64).optional()),
+    roleId: z.preprocess(emptyToUndefined, z.string().trim().max(64).optional()),
+    createdFrom: optionalEpochMsSchema,
+    createdTo: optionalEpochMsSchema,
+  })
+  .refine(
+    (value) =>
+      value.createdFrom === undefined ||
+      value.createdTo === undefined ||
+      value.createdFrom <= value.createdTo,
+    {
+      message: 'createdFrom must be less than or equal to createdTo',
+      path: ['createdTo'],
+    },
+  );
 
 export const entityListQuerySchema = z.object({
   keyword: z.preprocess(

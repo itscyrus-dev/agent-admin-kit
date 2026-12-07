@@ -48,6 +48,8 @@ export interface UserListParams extends Partial<PageQuery> {
   status?: EntityStatus | 'all' | '';
   departmentId?: string;
   roleId?: string;
+  createdFrom?: number;
+  createdTo?: number;
 }
 
 export interface RoleListParams {
@@ -119,6 +121,8 @@ export const usersApi = {
         status: normalizeStatusParam(params.status),
         departmentId: params.departmentId,
         roleId: params.roleId,
+        createdFrom: params.createdFrom,
+        createdTo: params.createdTo,
       },
     });
   },
