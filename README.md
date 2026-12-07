@@ -2,7 +2,7 @@
 
 # Agent Admin Kit
 
-An **AI-Agent-ready full-stack enterprise admin template** combining **React 19 + Vite 8 + Tailwind CSS v4 + shadcn/ui** (`web/`), **HonoJS + JWT + Casbin RBAC** (`server/`), end-to-end **shared TypeScript & Zod contracts** (`shared/`), a canonical AI engineering & design specification ([`AGENTS.md`](AGENTS.md)), and deterministic automated convention gates.
+An **AI-Agent-ready full-stack enterprise admin template** built with **React 19 + Vite 8 + Tailwind CSS v4 + shadcn/ui** (`web/`), **HonoJS + JWT + Casbin RBAC** (`server/`), shared **TypeScript & Zod contracts** (`shared/`), and a canonical AI spec ([`AGENTS.md`](AGENTS.md)) enforced by automated quality gates.
 
 <p>
   <a href="https://github.com/itscyrus-dev/agent-admin-kit/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/itscyrus-dev/agent-admin-kit/ci.yml?branch=main&logo=github&label=CI" alt="CI" /></a>
@@ -22,25 +22,21 @@ An **AI-Agent-ready full-stack enterprise admin template** combining **React 19 
 <p>
   <a href="#how-to-use-with-ai">Use with AI</a> ·
   <a href="#getting-started">Quick Start</a> ·
-  <a href="#available-scripts">Quality Checks</a> ·
+  <a href="#scripts">Scripts</a> ·
   <a href="AGENTS.md">AI Spec</a> ·
   <a href="docs/COMPONENT_KIT.md">Component Kit</a> ·
-  <a href="#restful-api-contract">API Contract</a>
+  <a href="docs/BACKEND_TOOLING.md">Backend & Deploy</a>
 </p>
 
 </div>
 
-Built so different AI coding agents can ship consistent, accessible, policy-compliant features without visual drift, architectural boundary violations, or manual hand-holding.
-
 ## How to Use with AI
 
-You don't need to read the entire codebase or configure everything manually. Works out of the box with **Claude Code, Cursor, Antigravity, Codex, and GitHub Copilot** in 3 steps:
+Works out of the box with **Claude Code, Cursor, Antigravity, Codex, and GitHub Copilot** in 3 steps:
 
-1. **Open your AI coding tool** (in an empty directory, or inside a cloned copy of this repo).
-2. **Copy the prompt block below and send it to your AI**, replacing the last line with what you want to build.
-3. **Let the AI handle the rest** — setup, full-stack implementation, `pnpm check && pnpm build` verification, and starting the app for preview.
-
-> Copy and paste this entire block directly to your AI Agent:
+1. **Open your AI coding tool** in an empty directory or a cloned copy of this repo.
+2. **Paste the prompt below** and replace the last line with your requirement.
+3. **Let the AI deliver end-to-end** — setup, full-stack code, `pnpm check && pnpm build`, and live preview.
 
 ```text
 Use the open-source full-stack admin template https://github.com/itscyrus-dev/agent-admin-kit to build my admin application:
@@ -56,84 +52,43 @@ First confirm the workspace is ready, then implement the following requirement s
 [Describe your requirement & preferred look here, e.g. Clean demo pages, lock Cobalt theme + 0.5rem radius + 14px font size, and add a full-stack "Order Management" module with filters, pagination, CSV export, create/edit drawer, and RBAC permissions]
 ```
 
-## AI-Agent-First Architecture
-
-- **Single Source of Truth ([`AGENTS.md`](AGENTS.md))**: Defines strict module boundaries, semantic CSS design tokens (`web/src/index.css` & `web/src/lib/themePalettes.ts`), layout & motion rules, reusable admin kit components, Hono/Casbin backend patterns, TypeScript/ESLint rules, and a 5-step execution workflow.
-- **Multi-Tool Lightweight Entrypoints**: [`CLAUDE.md`](CLAUDE.md) (Claude Code), [`GEMINI.md`](GEMINI.md) (Gemini CLI / Antigravity), [`.github/copilot-instructions.md`](.github/copilot-instructions.md) (GitHub Copilot), and [`.cursor/rules/project.mdc`](.cursor/rules/project.mdc) (Cursor) all point unconditionally to `AGENTS.md` with zero conflicting instructions.
-- **Automated Consistency Gates (`pnpm check:conventions` & `pnpm test`)**: TypeScript AST + regex checks in [`scripts/check-ai-conventions.ts`](scripts/check-ai-conventions.ts) enforce design-token hygiene, zero raw `fetch`/dialogs/`lucide-react`/HTML tables, acyclic layer imports, zero `any`, server response envelopes, bilingual `en`/`zh-CN` key parity, and AI spec integrity — verified by [`tests/ai-conventions.test.ts`](tests/ai-conventions.test.ts) and GitHub Actions CI.
-
 ## Highlights
 
-- **Full-Stack Single-Repo Architecture (`web/` + `server/` + `shared/`)**: Frontend and backend share exact TypeScript interfaces and Zod validation schemas via `@shared/*`.
-- **HonoJS REST API & Unified Response Envelope**: Every endpoint returns `{ code, message, error, data }` with HTTP status alignment, Zod request validation (`zValidator` + `zodErrorHook`), and structured error codes (`shared/api.ts`).
-- **JWT Authentication (`hono/jwt`)**: Browser refresh tokens use an HttpOnly cookie, with Secure required in production. API clients can use a JSON token pair. The web client shares refresh requests, retries expired sessions, and revokes the session on logout.
-- **Real Casbin RBAC Enforcement**:
-  - Backend [`server/lib/casbin.ts`](server/lib/casbin.ts) runs a live Casbin `Enforcer` (`keyMatch2` resource matching + `role:super` bypass) enforced on protected business routes via `casbinGuard(obj, act)`.
-  - Updating a role's permissions in **Roles & RBAC** immediately syncs the live Casbin enforcer and refreshes active user permissions.
-  - Frontend [`<AccessControl>`](web/src/auth/AccessControl.tsx) & [`useAccess()`](web/src/auth/useAccess.ts) support declarative button-level guards (`mode="hide"` or `mode="disable"`), role checks, menu filtering, and 403 `ForbiddenState` route protection.
-- **Built-In System Management Modules**:
-  - **Users**: Server-paginated `DataTable`, department & status filters, CSV export, status toggle, create/edit `CrudModal`, and delete `ConfirmDialog`.
-  - **Roles & RBAC**: Role CRUD, interactive `PermissionTree` modal (tri-state parent checkboxes), and a live Casbin policy table viewer (`Policies (p)`, `Role Bindings (g)`, `Model`).
-  - **Menus**: Hierarchical `directory` / `menu` / `button` permission tree table with full CRUD.
-  - **Departments**: Expandable organization tree with leads, emails, and member counts.
-- **Reusable Common Component Kit (`web/src/components/kit/`, see [`docs/COMPONENT_KIT.md`](docs/COMPONENT_KIT.md))**:
-  - `SchemaForm` & `KeyValueEditor` (declarative typed form builder + dynamic key-value editor)
-  - `DataTable`, `DataTablePagination` & `DataTableColumnSettings` (shadcn/ui Data Table with sorting, search, column visibility/pinning/reordering, and pagination)
-  - `CrudSearchForm` & `CrudSearchSelect` (responsive collapsible search bar)
-  - `ActionGroup` (Casbin-aware inline row actions with automatic overflow dropdown & `Popconfirm`)
-  - `CrudModal`, `ConfirmDialog` & `Popconfirm` (Radix Drawer/Dialog overlays with loading states and close guards)
-  - `PageHeader`, `StatCard`, `CountTo`, `DescriptionList`, `EllipsisText`, `CopyButton` / `CopyableText` & `StatusBadge`
-  - `FileUploader` & `PermissionTree` (multipart uploads wired to `/api/v1/uploads` and tri-state RBAC permission tree)
-- **Demos & Playground**:
-  - **Components Kit**: Live interactive showcase for `FileUploader`, `DataTable`, `CrudModal`, `ConfirmDialog`, `StatusBadge`, and top-layer toasts.
-  - **Access Control**: Role switcher (`super` / `admin` / `viewer`), `<AccessControl>` hide/disable toggle lab, `useAccess()` matrix, live Casbin `enforce(sub, obj, act)` simulator, and real backend API guard probes.
-- **Shell, i18n & Modern Web Standards**:
-  - Collapsible nested accordion sidebar, pinned & closable workspace tabs, canvas maximize, global command palette (`⌘K`), passcode lock screen (`⌥L`), `en` & `zh-CN` localization, 12 curated theme palettes + light/dark mode, and native `popover="manual"` top-layer toasts.
+- **AI-First Spec & Automated Gates**: [`AGENTS.md`](AGENTS.md) is the single source of truth (linked by `CLAUDE.md`, `GEMINI.md`, `.cursor/rules/project.mdc`, and `.github/copilot-instructions.md`), machine-verified by `pnpm check:conventions` for semantic tokens, acyclic layer imports, response envelopes, zero `any`, and `en`/`zh-CN` i18n parity.
+- **Full-Stack Single Repo (`web/` + `server/` + `shared/`)**: Shared TypeScript types and Zod 4 schemas across React 19 + HonoJS 4 + PostgreSQL 17 (with zero-config local JSON fallback for quick dev) and OpenAPI 3.1 at `/api/v1/openapi.json`.
+- **Auth, 30-Day Persistent Login & Personal Center**: `hono/jwt` with HttpOnly refresh cookies (30-day persistent login or session-only), single-flight 401 refresh, slider verification login, and a built-in Personal Center for updating profile details and password.
+- **Real Casbin RBAC**: Live backend `casbinGuard(obj, act)` enforcement paired with frontend `<AccessControl>`, `useAccess()`, route guards, and interactive role/policy management.
+- **Built-In System Management & Component Kit**: Ready-to-use Users, Roles & RBAC, Menus, and Departments modules plus reusable primitives in `web/src/components/kit/` (see [`docs/COMPONENT_KIT.md`](docs/COMPONENT_KIT.md)).
+- **Modern Workspace Shell**: Accordion sidebar, multi-tab workspace bar, command palette (`⌘K`), lock screen (`⌥L`), `en`/`zh-CN` i18n, and 12 curated theme palettes with light/dark mode and one-click preset locking.
 
 ## Tech Stack
 
-| Layer                        | Technology                                                                                                                                                                                                                         |
-| :--------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Frontend (`web/`)            | [React 19](https://react.dev/) · [Vite 8](https://vite.dev/) · [Tailwind CSS v4](https://tailwindcss.com/) · [shadcn/ui](https://ui.shadcn.com/) · [Radix UI](https://www.radix-ui.com/) · [Tabler Icons](https://tabler.io/icons) |
-| Tables & Charts              | [shadcn/ui Data Table](https://ui.shadcn.com/docs/components/data-table) · [shadcn/ui Charts](https://ui.shadcn.com/charts) · [Motion](https://motion.dev/)                                                                        |
-| Backend (`server/`)          | [HonoJS 4](https://hono.dev/) · `@hono/node-server` · `hono/jwt` · `@hono/zod-validator` · [PostgreSQL (`pg`)](https://www.postgresql.org/)                                                                                        |
-| Infrastructure               | [Docker Compose](https://docs.docker.com/compose/) (`postgres:17-alpine` + Node 22 API + Nginx 1.27 SPA proxy)                                                                                                                     |
-| Authorization                | [Casbin](https://casbin.org/) (`casbin` RBAC model + `keyMatch2`)                                                                                                                                                                  |
-| Shared Contracts (`shared/`) | [TypeScript 5.9](https://www.typescriptlang.org/) · [Zod 4](https://zod.dev/)                                                                                                                                                      |
-| Tooling & Quality Gates      | [pnpm](https://pnpm.io/) · [ESLint 10](https://eslint.org/) (flat config) · [Prettier](https://prettier.io/) · `tsx` · TypeScript Compiler API + `node:test`                                                                       |
+| Layer               | Technology                                                                                                                                                                                                                         |
+| :------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frontend (`web/`)   | [React 19](https://react.dev/) · [Vite 8](https://vite.dev/) · [Tailwind CSS v4](https://tailwindcss.com/) · [shadcn/ui](https://ui.shadcn.com/) · [Radix UI](https://www.radix-ui.com/) · [Tabler Icons](https://tabler.io/icons) |
+| Tables & Charts     | [shadcn/ui Data Table](https://ui.shadcn.com/docs/components/data-table) · [shadcn/ui Charts](https://ui.shadcn.com/charts) · [Motion](https://motion.dev/)                                                                        |
+| Backend (`server/`) | [HonoJS 4](https://hono.dev/) · `hono/jwt` · [Casbin](https://casbin.org/) · [PostgreSQL 17 (`pg`)](https://www.postgresql.org/)                                                                                                   |
+| Shared & Tooling    | [TypeScript 5.9](https://www.typescriptlang.org/) · [Zod 4](https://zod.dev/) · [pnpm 11](https://pnpm.io/) · ESLint 10 · Prettier · Docker Compose                                                                                |
 
 ## Getting Started
 
-### Prerequisites
-
-- Node.js 22+
-- [pnpm](https://pnpm.io/) 11+ (`packageManager`: `pnpm@11.5.1`)
-
-### Install & Run (Frontend + Backend)
+Requires **Node.js 22+** and **pnpm 11+**.
 
 ```bash
+# Local development (Frontend :5173 + Hono API :4000, local JSON store)
 pnpm install
 cp .env.example .env
 pnpm dev
+
+# Or one-click Docker stack (PostgreSQL 17 + API :4000 + Vite Web :8080)
+pnpm docker:up
 ```
 
-`pnpm dev` launches both servers concurrently:
+### Convert to a Minimal Starter
 
-- **Frontend (`web/`)**: `http://127.0.0.1:5173` (proxies `/api` → `http://127.0.0.1:4000`)
-- **Backend API (`server/`)**: `http://127.0.0.1:4000/api/v1`
-
-### Convert to a Minimal Starter (Remove Demo Pages)
-
-The repository includes interactive **Demos & Kit** showcase pages (`web/src/pages/demos/`) so you and your AI agent can preview every component and chart live. When you are ready to start a clean business project, strip all demo pages, demo routes, demo permissions, and demo i18n keys in one command while keeping all reusable `@/components/kit` & `@/components/ui` components, system management modules, Casbin RBAC, and `AGENTS.md` intact:
+Strip built-in demo showcase pages while keeping all `@/components/kit` & `@/components/ui` primitives, system management modules, Casbin RBAC, and `AGENTS.md`:
 
 ```bash
-# Preview changes without touching files
-pnpm clean:demos --dry-run
-
-# Remove all demo pages and routes
-pnpm clean:demos
-
-# Optional: remove demos, rename brand, and lock theme/palette/radius/font size in one step
 pnpm clean:demos \
   --brand "My Admin" \
   --theme light \
@@ -143,62 +98,9 @@ pnpm clean:demos \
   --lock-preferences
 ```
 
-> **Visual preset locking (`web/src/lib/appPreferences.ts`)**: Prefer tuning visually first? Adjust theme, palette, radius, and font size in the top-right **Preferences** drawer, click **Copy Config**, and paste into [`web/src/lib/appPreferences.ts`](web/src/lib/appPreferences.ts). Setting `enablePreferencesDrawer: false` hides the Settings drawer trigger and applies your chosen look directly on first paint.
-
-### One-Click Docker Startup (PostgreSQL + API + Web)
-
-Start the development environment with PostgreSQL 17, automatic migrations, demo data, the Hono API, and the Vite frontend.
-
-```bash
-docker compose up -d --build
-# or via pnpm shortcut:
-pnpm docker:up
-```
-
-- **Web App (Vite + `/api` proxy)**: `http://127.0.0.1:8080`
-- **Hono API**: `http://127.0.0.1:4000/api/v1/health`
-- **PostgreSQL 17**: `postgresql://postgres:postgres@127.0.0.1:5432/react_admin`
-
-Stop containers with `pnpm docker:down` (`docker compose down -v` to also wipe the `pg_data` volume).
-
-### Production Deployment
-
-Set the variables below in your deployment environment. To use an env file, copy `.env.example` to `.env.production.local` and fill in the connection settings. Production Compose connects to the configured PostgreSQL service.
-
-| Variable                                            | Purpose                                                                                                                         |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                      | PostgreSQL writer URL, including provider-supplied TLS settings.                                                                |
-| `DATABASE_READ_URL`                                 | Optional read-only endpoint for the same database.                                                                              |
-| `QUEUE_DRIVER`, `REDIS_URL`                         | Set `QUEUE_DRIVER=redis` and supply the Redis URL when enabling the BullMQ Worker.                                              |
-| `JWT_SECRET`                                        | Unique signing secret of at least 32 characters. Generate one with `openssl rand -hex 32`.                                      |
-| `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | Initial administrator credentials. Use at least 16 characters for the password. Remove both variables after bootstrap succeeds. |
-| `BOOTSTRAP_ADMIN_USERNAME`                          | Initial administrator login, which defaults to `owner`.                                                                         |
-| `CORS_ORIGINS`                                      | Optional comma-separated origins for browser clients hosted on other domains, when running the API directly.                    |
-
-Start the API and Web with `docker compose --env-file .env.production.local -f docker-compose.prod.yml up -d --build`. For the Worker, add `-f docker-compose.jobs.yml --profile jobs` before `up`. The stack serves the app and API on the same origin through Nginx on `WEB_PORT` (8080 by default). Terminate HTTPS at your ingress. Configure trusted ingress addresses in Nginx if a load balancer forwards client addresses. [Deployment options and login configuration](docs/BACKEND_TOOLING.md)
-
-On upgrade, the API disables legacy seeded accounts that still use the original demo password. Set bootstrap credentials before upgrading a deployment that has no separately secured super administrator. Existing JWTs require a fresh sign-in. Older upload records still expose their metadata. Files whose bytes were never stored need to be uploaded again.
-
-### Backend Tooling
-
-Use `pnpm key:generate` for the JWT signing secret and `pnpm make:crud order-items` for a backend resource. The backend can also run BullMQ with Redis or pg-boss with PostgreSQL, with a separate worker and optional PostgreSQL read replica. [Backend tooling guide](docs/BACKEND_TOOLING.md)
-
-### Database Migrations (`server/db/migrations/`)
-
-Versioned SQL migrations live in [`server/db/migrations/`](server/db/migrations/) and are tracked in the `schema_migrations` table:
-
-- When `DATABASE_URL` is configured (including inside Docker), pending migrations run automatically on server boot (`AUTO_MIGRATE=1`) inside PostgreSQL transactions, and a fresh database is initialized with roles, menus, and an active administrator. Development demo mode also initializes sample accounts and content.
-- Run migrations standalone anytime with:
-
-```bash
-DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/react_admin pnpm db:migrate
-```
-
-- When `DATABASE_URL` is omitted during quick local development (`pnpm dev`), the backend uses atomic local JSON persistence (`data/store.json`). This mode is for a single local API process. The API reports write failures and preserves an invalid store file for recovery.
+> Or tune visually in the **Preferences** drawer, click **Copy Config**, and paste into [`web/src/lib/appPreferences.ts`](web/src/lib/appPreferences.ts).
 
 ### Seeded Demo Accounts
-
-The development commands enable demo seeding for a fresh store. Use `DEMO_MODE=0` to initialize your own administrator or use the production deployment.
 
 | Account  | Password | Casbin Role   | Permissions                                                                                       |
 | :------- | :------- | :------------ | :------------------------------------------------------------------------------------------------ |
@@ -206,146 +108,27 @@ The development commands enable demo seeding for a fresh store. Use `DEMO_MODE=0
 | `admin`  | `123456` | `role:admin`  | Manage viewer accounts, departments, and uploads within delegated permissions                     |
 | `viewer` | `123456` | `role:viewer` | Read-only Overview, Analytics, Users, Departments, Components, Access Demo (403 on Roles & Menus) |
 
-## Available Scripts
+> For production Docker deployment, PostgreSQL migrations, CRUD scaffolding (`pnpm make:crud`), read replicas, background queues, and audit logs, see [`docs/BACKEND_TOOLING.md`](docs/BACKEND_TOOLING.md) and [`docs/PRODUCTION_OBSERVABILITY.md`](docs/PRODUCTION_OBSERVABILITY.md).
 
-| Command                  | Description                                                                               |
-| :----------------------- | :---------------------------------------------------------------------------------------- |
-| `pnpm dev`               | Run Hono API (`:4000`) and Vite web app (`:5173`) concurrently                            |
-| `pnpm dev:api`           | Run the Hono API with development defaults and watch mode                                 |
-| `pnpm dev:web`           | Run Vite frontend dev server (`web/`)                                                     |
-| `pnpm start:api`         | Start the Hono API with production defaults                                               |
-| `pnpm db:migrate`        | Run pending PostgreSQL SQL migrations in `server/db/migrations/`                          |
-| `pnpm docker:up`         | Build and start PostgreSQL, API, and Web containers (`docker compose up -d --build`)      |
-| `pnpm docker:down`       | Stop and remove Docker Compose containers                                                 |
-| `pnpm docker:logs`       | Follow combined container logs                                                            |
-| `pnpm typecheck`         | Strict TypeScript check across `web/src`, `server`, `shared`, `scripts`, and `tests`      |
-| `pnpm lint`              | Run ESLint across the full repository                                                     |
-| `pnpm lint:fix`          | Auto-fix lint issues                                                                      |
-| `pnpm format`            | Format all files with Prettier                                                            |
-| `pnpm format:check`      | Verify formatting                                                                         |
-| `pnpm check:conventions` | Run automated AI design-token, boundary, i18n, envelope, and spec checks                  |
-| `pnpm clean:demos`       | Strip built-in demo pages/routes into a minimal starter (supports `--dry-run`, `--brand`) |
-| `pnpm release:notes`     | Generate structured English Markdown release notes and `changes.json` from git history    |
-| `pnpm test`              | Run convention & release-notes test suites (`tests/*.test.ts`)                            |
-| `pnpm check`             | Full verification gate (`typecheck`, `lint`, `format:check`, `check:conventions`, `test`) |
-| `pnpm build`             | Build the frontend production bundle to `dist/`                                           |
-| `pnpm preview`           | Preview the built frontend bundle locally                                                 |
+## Scripts
 
-## RESTful API Contract
+| Command            | Description                                                                               |
+| :----------------- | :---------------------------------------------------------------------------------------- |
+| `pnpm dev`         | Run Hono API (`:4000`) and Vite frontend (`:5173`) concurrently                           |
+| `pnpm docker:up`   | Start PostgreSQL 17, API, and Web containers (`pnpm docker:down` to stop)                 |
+| `pnpm clean:demos` | Strip demo pages/routes into a minimal starter (supports `--dry-run`, `--brand`, presets) |
+| `pnpm db:migrate`  | Run pending PostgreSQL migrations in `server/db/migrations/`                              |
+| `pnpm make:crud`   | Scaffold a backend CRUD resource (`pnpm make:crud order-items`)                           |
+| `pnpm check`       | Full gate: `typecheck` + `lint` + `format:check` + `check:conventions` + `test`           |
+| `pnpm build`       | Build the production frontend bundle to `dist/`                                           |
 
-API endpoints live under `/api/v1`. Business JSON responses use the envelope defined in [`shared/api.ts`](shared/api.ts).
+## API Overview
 
-```json
-{
-  "code": 0,
-  "message": "OK",
-  "error": null,
-  "data": {
-    "items": [],
-    "total": 14,
-    "page": 1,
-    "pageSize": 10,
-    "totalPages": 2
-  }
-}
-```
+All endpoints live under `/api/v1` with unified `{ code, message, error, data }` envelopes ([`shared/api.ts`](shared/api.ts)) and OpenAPI 3.1 docs at `GET /api/v1/openapi.json`:
 
-### Core Endpoints
-
-- **OpenAPI 3.1** for agents and client generation at `GET /api/v1/openapi.json`.
-- **Health probes** use `GET /api/v1/health/live` for liveness and `GET /api/v1/health` for storage readiness. Readiness returns HTTP 503 if storage is unavailable.
-- **File download** uses the authenticated `url` returned for new uploads. It serves the original bytes as an attachment. The metadata endpoint continues to return JSON.
-
-- **Auth**: `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`
-- **System Users**: `GET / POST / PUT /:id / PATCH /:id/status / DELETE /:id` at `/api/v1/system/users`
-- **System Roles & Casbin**: `GET / POST / PUT /:id / DELETE /:id` and `GET / PUT /:id/policies` at `/api/v1/system/roles`
-- **System Menus**: `GET (?tree=1) / POST / PUT /:id / DELETE /:id` at `/api/v1/system/menus`
-- **Departments**: `GET (?tree=1) / POST / PUT /:id / DELETE /:id` at `/api/v1/system/departments`
-- **RBAC Lab**: `GET /api/v1/rbac/policies` and `POST /api/v1/rbac/enforce` require `system:rbac:inspect`.
-- **File Uploads**: `GET / GET /:id / POST (multipart) / DELETE /:id` at `/api/v1/uploads`
-- **Dashboard**: `GET /api/v1/dashboard/workspaces`, `GET /api/v1/dashboard/snapshot`
-
-## Button-Level Casbin Usage
-
-```tsx
-import { AccessControl, useAccess } from '@/auth';
-
-// Declarative hide or disable
-<AccessControl code="system:user:delete" mode="disable">
-  <Button variant="destructive">Delete User</Button>
-</AccessControl>;
-
-// Programmatic check
-const { hasPermission, hasRole } = useAccess();
-const canExport = hasPermission('system:user:export');
-```
-
-## Project Structure
-
-```text
-├── AGENTS.md                        # Authoritative AI Engineering & Design Spec (SSOT)
-├── CLAUDE.md                        # Claude Code entrypoint -> AGENTS.md
-├── GEMINI.md                        # Gemini / Antigravity entrypoint -> AGENTS.md
-├── .cursor/rules/project.mdc        # Cursor alwaysApply rule -> AGENTS.md
-├── .github/
-│   ├── copilot-instructions.md      # GitHub Copilot entrypoint -> AGENTS.md
-│   ├── release.yml                  # English GitHub release category configuration
-│   ├── ISSUE_TEMPLATE/              # Bug report & feature request forms
-│   ├── PULL_REQUEST_TEMPLATE.md     # PR checklist including AGENTS.md & pnpm check
-│   └── workflows/
-│       ├── ci.yml                   # GitHub Actions CI (check + test + build)
-│       └── release.yml              # Automated English GitHub Release on v* tags
-├── scripts/
-│   ├── check-ai-conventions.ts      # Automated style, boundary, i18n, and spec gates
-│   └── generate-release-notes.ts    # English structured release notes & changes.json generator
-├── tests/
-│   ├── ai-conventions.test.ts       # Positive/negative convention & structural tests
-│   └── release-notes.test.ts        # Release notes categorization & formatting tests
-├── web/                             # Frontend React 19 + Vite 8 + Tailwind v4 app
-│   ├── index.html
-│   └── src/
-│       ├── auth/                    # AuthProvider, useAuth, useAccess, AccessControl, ForbiddenState
-│       ├── components/
-│       │   ├── charts/              # shadcn/ui chart visualizations
-│       │   ├── common/              # MetricCard, MotionPrimitives, ToastProvider, ToastRegion
-│       │   ├── filters/             # Global FilterToolbar & notices
-│       │   ├── kit/                 # DataTable, Pagination, CrudModal, ConfirmDialog, FileUploader, PermissionTree, StatusBadge
-│       │   ├── overview/            # Executive KPI, trend, and digest cards
-│       │   ├── shell/               # AdminShell, SidebarNav, TopBar, OpenTabsBar, GlobalSearchDialog, Lock & Login
-│       │   └── ui/                  # shadcn/ui primitives
-│       ├── hooks/                   # useDashboardData, useThemeMode, useToastQueue, shortcuts
-│       ├── i18n/                    # I18nProvider, useI18n, en & zh-CN catalogs
-│       ├── lib/                     # http.ts (JWT + 401 refresh), adminApi.ts, navigation.ts, formatters
-│       └── pages/
-│           ├── system/              # Users, Roles & Casbin, Menus, Departments
-│           └── demos/               # Components Kit & Access Control Playground
-├── server/                          # Backend HonoJS + JWT + Casbin RBAC + PostgreSQL service
-│   ├── app.ts                       # Hono app, CORS, /api/v1 route mounting, error envelopes
-│   ├── index.ts                     # Async bootstrap (PG migrations + Casbin + graceful shutdown)
-│   ├── db/                          # pool.ts, migrate.ts, runMigrations.ts, pgSync.ts, migrations/*.sql
-│   ├── lib/                         # response.ts, jwt.ts, casbin.ts, dashboardData.ts
-│   ├── middleware/                  # jwtAuthMiddleware, casbinGuard(obj, act)
-│   ├── routes/                      # auth, system, rbac, uploads, dashboard
-│   └── store/                       # Repository with PostgreSQL transactions and local JSON storage
-├── shared/                          # Shared TypeScript contracts & Zod schemas (@shared/*)
-│   ├── api.ts                       # ApiResponse<T>, ErrorCode, PageQuery, PageResult<T>
-│   ├── auth.ts                      # PermissionCode, AuthUserProfile, TokenPair, login/refresh schemas
-│   ├── rbac.ts                      # User, Role, Menu, Department, Casbin types & Zod schemas
-│   ├── upload.ts                    # Upload limits, allowed MIME types, UploadedFileRecord
-│   └── dashboard.ts                 # DashboardView, DashboardFilters, DashboardSnapshot
-├── docker/                          # api.Dockerfile, web.Dockerfile, nginx.conf
-├── docker-compose.yml               # One-click PostgreSQL 17 + Hono API + Nginx Web stack
-├── CONTRIBUTING.md                  # Contribution guide & AI-assisted PR expectations
-├── CODE_OF_CONDUCT.md               # Contributor Covenant v2.1
-├── SECURITY.md                      # Security policy & vulnerability disclosure
-├── README.md                        # English documentation
-├── README.zh-CN.md                  # Simplified Chinese documentation
-└── LICENSE                          # MIT License
-```
-
-## Backend Verification
-
-`pnpm test` includes Hono API tests. To also test PostgreSQL commits, rollback, and extension-table preservation, point `TEST_DATABASE_URL` at a PostgreSQL 17 test database where the test user can create schemas. The suite creates and drops an isolated schema. CI provisions PostgreSQL for these tests.
+- **Auth & Profile**: `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`, `PUT /auth/profile`, `PUT /auth/password`
+- **System**: `/system/users`, `/system/roles` (+ `/:id/policies`), `/system/menus`, `/system/departments`, `/system/audit-logs`
+- **RBAC, Uploads & Dashboard**: `/rbac/policies`, `/rbac/enforce`, `/uploads`, `/dashboard/workspaces`, `/dashboard/snapshot`, `/health`
 
 ## Keyboard Shortcuts
 
@@ -355,12 +138,6 @@ const canExport = hasPermission('system:user:export');
 | `⌥L` / `Alt+L`  | Lock the workspace screen                          |
 | `Esc`           | Close active overlay or exit maximized canvas mode |
 
-## Community & Contributing
+## License & Community
 
-- [Contributing Guide](CONTRIBUTING.md)
-- [Code of Conduct](CODE_OF_CONDUCT.md)
-- [Security Policy](SECURITY.md)
-
-## License
-
-[MIT](LICENSE)
+[MIT](LICENSE) · [Contributing](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md)
