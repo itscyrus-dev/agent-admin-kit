@@ -76,7 +76,6 @@
   - **角色与权限**：角色 CRUD、三态勾选 `PermissionTree` 与实时 Casbin 策略表查看器（`Policies (p)`、`Role Bindings (g)`、`Model`）。
   - **菜单管理**：目录 / 菜单 / 按钮三级权限树表完整 CRUD。
   - **部门管理**：可折叠组织架构树、负责人与成员统计。
-  - **数据字典**：主从分栏枚举类型与标签化字典项管理。
 - **高复用公共组件套件（`web/src/components/kit/`，详见 [`docs/COMPONENT_KIT.md`](docs/COMPONENT_KIT.md)）**：
   - `SchemaForm`、`KeyValueEditor`（声明式类型安全表单与动态键值编辑器）
   - `DataTable`、`DataTablePagination`、`DataTableColumnSettings`（基于 shadcn/ui Data Table，支持排序、列显隐/固定/拖拽排序与内部固定视口滚动）
@@ -201,11 +200,11 @@ DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/react_admin pnpm db:m
 
 开发命令为新库启用演示数据。可以设置 `DEMO_MODE=0` 并初始化自己的管理员。
 
-| 账号     | 密码     | Casbin 角色   | 权限范围                                                                      |
-| :------- | :------- | :------------ | :---------------------------------------------------------------------------- |
-| `super`  | `123456` | `role:super`  | 超级管理员（完整权限）                                                        |
-| `admin`  | `123456` | `role:admin`  | 按授权管理访客账号、部门、字典和上传记录                                      |
-| `viewer` | `123456` | `role:viewer` | 只读访客（可查看概览、分析、用户、部门、字典、组件与权限演示；角色/菜单 403） |
+| 账号     | 密码     | Casbin 角色   | 权限范围                                                                |
+| :------- | :------- | :------------ | :---------------------------------------------------------------------- |
+| `super`  | `123456` | `role:super`  | 超级管理员（完整权限）                                                  |
+| `admin`  | `123456` | `role:admin`  | 按授权管理访客账号、部门和上传记录                                      |
+| `viewer` | `123456` | `role:viewer` | 只读访客（可查看概览、分析、用户、部门、组件与权限演示；角色/菜单 403） |
 
 ## 常用脚本与开发检查
 
@@ -261,7 +260,6 @@ DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/react_admin pnpm db:m
 - **角色与 Casbin 策略**：`GET / POST / PUT /:id / DELETE /:id` 及 `GET / PUT /:id/policies` → `/api/v1/system/roles`
 - **系统菜单**：`GET (?tree=1) / POST / PUT /:id / DELETE /:id` → `/api/v1/system/menus`
 - **组织部门**：`GET (?tree=1) / POST / PUT /:id / DELETE /:id` → `/api/v1/system/departments`
-- **数据字典**：字典类型与 `/:code/items` 增删改查 → `/api/v1/system/dicts`
 - **RBAC 实验室**：`GET /api/v1/rbac/policies` 和 `POST /api/v1/rbac/enforce` 均需 `system:rbac:inspect`。
 - **文件上传**：`GET / GET /:id / POST (multipart) / DELETE /:id` → `/api/v1/uploads`
 - **仪表盘数据**：`GET /api/v1/dashboard/workspaces`、`GET /api/v1/dashboard/snapshot`

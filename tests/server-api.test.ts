@@ -331,6 +331,56 @@ test('sets an HttpOnly refresh cookie, accepts same-origin refresh, and revokes 
   );
 });
 
+test('extends refresh cookie and session lifetime to 30 days when rememberMe is enabled and uses session cookie when disabled', async () => {
+  const browserHeaders = {
+    [BROWSER_AUTH_HEADER]: BROWSER_AUTH_MODE,
+    'Sec-Fetch-Site': 'same-origin',
+  };
+
+  // 1. rememberMe: true -> 30-day Max-Age=2592000 and session valid past 7 days
+  const rememberedRes = await app.request(prefix + '/auth/login', {
+    method: 'POST',
+    headers: { ...jsonHeaders, ...browserHeaders },
+    body: JSON.stringify({ username: 'viewer', password: '123456', rememberMe: true }),
+  });
+  assert.equal(rememberedRes.status, 200);
+  const rememberedCookieHeader = rememberedRes.headers.get('Set-Cookie') ?? '';
+  assert.match(rememberedCookieHeader, /; Max-Age=2592000\b/);
+  const rememberedCookie = rememberedCookieHeader.split(';', 1)[0] ?? '';
+
+  const now = Date.now;
+  try {
+    // Still valid after 20 days
+    Date.now = () => now() + 20 * 24 * 60 * 60 * 1000;
+    const refreshDay20 = await app.request(prefix + '/auth/refresh', {
+      method: 'POST',
+      headers: { ...browserHeaders, Cookie: rememberedCookie },
+    });
+    assert.equal(refreshDay20.status, 200);
+
+    // Expired after 31 days
+    Date.now = () => now() + 31 * 24 * 60 * 60 * 1000;
+    const refreshDay31 = await app.request(prefix + '/auth/refresh', {
+      method: 'POST',
+      headers: { ...browserHeaders, Cookie: rememberedCookie },
+    });
+    assert.equal(refreshDay31.status, 401);
+  } finally {
+    Date.now = now;
+  }
+
+  // 2. rememberMe: false -> session cookie (no Max-Age attribute)
+  const sessionOnlyRes = await app.request(prefix + '/auth/login', {
+    method: 'POST',
+    headers: { ...jsonHeaders, ...browserHeaders },
+    body: JSON.stringify({ username: 'viewer', password: '123456', rememberMe: false }),
+  });
+  assert.equal(sessionOnlyRes.status, 200);
+  const sessionOnlyCookie = sessionOnlyRes.headers.get('Set-Cookie') ?? '';
+  assert.match(sessionOnlyCookie, /; HttpOnly\b/);
+  assert.equal(/;\s*Max-Age=/i.test(sessionOnlyCookie), false);
+});
+
 test('keeps the expired refresh token response distinct from invalid credentials', async () => {
   const { refreshToken } = await login('viewer');
   const now = Date.now;
@@ -416,4 +466,142 @@ test('stores file bytes and provides an authenticated attachment URL', async () 
     headers: { 'Content-Length': '7000000' },
   });
   assert.equal(oversized.status, 413);
+});
+
+test('allows any authenticated user to update own profile and password while revoking other sessions', async () => {
+  const owner = await login('super');
+  const initialPassword = 'ProfileTest!1234';
+  const nextPassword = 'ProfileNext!5678';
+
+  const created = await request(
+    '/system/users',
+    'POST',
+    {
+      username: 'profile-self-test',
+      name: 'Initial Name',
+      email: 'profile-self@example.com',
+      phone: '+1-415-555-0199',
+      password: initialPassword,
+      departmentId: 'dept-cs',
+      roleIds: ['role-viewer'],
+    },
+    owner.accessToken,
+  );
+  assert.equal(created.status, 201);
+  const {
+    data: { id: createdUserId },
+  }: { data: { id: string } } = await created.json();
+
+  try {
+    assert.equal(
+      (await request('/auth/profile', 'PUT', { name: 'No Auth' })).status,
+      401,
+    );
+    assert.equal((await request('/auth/password', 'PUT', {})).status, 401);
+
+    const signInCustom = async (password: string) => {
+      const res = await request('/auth/login', 'POST', {
+        username: 'profile-self-test',
+        password,
+      });
+      return res;
+    };
+
+    const session1Res = await signInCustom(initialPassword);
+    assert.equal(session1Res.status, 200);
+    const session1 = (await session1Res.json()).data as { accessToken: string };
+
+    const session2Res = await signInCustom(initialPassword);
+    assert.equal(session2Res.status, 200);
+    const session2 = (await session2Res.json()).data as { accessToken: string };
+
+    // Conflict when trying to take another user's email
+    const conflict = await request(
+      '/auth/profile',
+      'PUT',
+      {
+        name: 'Updated Name',
+        email: 'super@acme.dev',
+        phone: '+86-138-0013-8000',
+        bio: 'Updated personal bio',
+      },
+      session1.accessToken,
+    );
+    assert.equal(conflict.status, 409);
+
+    // Self-service profile update succeeds even for viewer role
+    const updatedProfileRes = await request(
+      '/auth/profile',
+      'PUT',
+      {
+        name: 'Updated Name',
+        email: 'profile-updated@example.com',
+        phone: '+86-138-0013-8000',
+        bio: 'Platform operations specialist',
+      },
+      session1.accessToken,
+    );
+    assert.equal(updatedProfileRes.status, 200);
+    const updatedProfile = (await updatedProfileRes.json()).data.user;
+    assert.equal(updatedProfile.name, 'Updated Name');
+    assert.equal(updatedProfile.email, 'profile-updated@example.com');
+    assert.equal(updatedProfile.phone, '+86-138-0013-8000');
+    assert.equal(updatedProfile.bio, 'Platform operations specialist');
+
+    const meRes = await request('/auth/me', 'GET', undefined, session1.accessToken);
+    assert.equal(meRes.status, 200);
+    const meUser = (await meRes.json()).data.user;
+    assert.equal(meUser.name, 'Updated Name');
+    assert.equal(meUser.phone, '+86-138-0013-8000');
+    assert.equal(meUser.bio, 'Platform operations specialist');
+
+    // Wrong current password returns 400 (does not invalidate current session)
+    const wrongCurrent = await request(
+      '/auth/password',
+      'PUT',
+      {
+        currentPassword: 'WrongPassword!999',
+        newPassword: nextPassword,
+        confirmPassword: nextPassword,
+      },
+      session1.accessToken,
+    );
+    assert.equal(wrongCurrent.status, 400);
+    assert.equal(
+      (await request('/auth/me', 'GET', undefined, session1.accessToken)).status,
+      200,
+    );
+
+    // Valid password change succeeds, keeps current session, revokes other sessions
+    const changed = await request(
+      '/auth/password',
+      'PUT',
+      {
+        currentPassword: initialPassword,
+        newPassword: nextPassword,
+        confirmPassword: nextPassword,
+      },
+      session1.accessToken,
+    );
+    assert.equal(changed.status, 200);
+    assert.equal(
+      (await request('/auth/me', 'GET', undefined, session1.accessToken)).status,
+      200,
+    );
+    assert.equal(
+      (await request('/auth/me', 'GET', undefined, session2.accessToken)).status,
+      401,
+    );
+
+    // Old password rejected, new password accepted
+    assert.equal((await signInCustom(initialPassword)).status, 401);
+    assert.equal((await signInCustom(nextPassword)).status, 200);
+  } finally {
+    await request(
+      `/system/users/${createdUserId}`,
+      'DELETE',
+      undefined,
+      owner.accessToken,
+    );
+  }
 });

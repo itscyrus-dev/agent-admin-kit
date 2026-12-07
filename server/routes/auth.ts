@@ -4,16 +4,23 @@ import { zValidator } from '@hono/zod-validator';
 import {
   BROWSER_AUTH_HEADER,
   BROWSER_AUTH_MODE,
+  changePasswordSchema,
   loginSchema,
   refreshTokenSchema,
+  updateProfileSchema,
 } from '@shared/auth';
 import { ErrorCode } from '@shared/api';
+import {
+  REFRESH_TOKEN_TTL_SEC,
+  REMEMBER_ME_REFRESH_TOKEN_TTL_SEC,
+} from '@server/lib/jwt';
 import {
   clearRefreshCookie,
   readRefreshCookie,
   writeRefreshCookie,
 } from '@server/lib/refreshCookie';
 import { fail, ok, zodErrorHook } from '@server/lib/response';
+import { annotateAudit, auditOperation } from '@server/middleware/audit';
 import { jwtAuthMiddleware } from '@server/middleware/auth';
 import { authService } from '@server/services/auth';
 import type { AppEnv } from '@server/types';
@@ -55,11 +62,18 @@ const refreshFromCookie = createMiddleware<AppEnv>(async (c, next) => {
 export const authRoutes = new Hono<AppEnv>()
   .use('*', requireSameOrigin)
   .post('/login', zValidator('json', loginSchema, zodErrorHook), async (c) => {
-    const result = await authService.login(c.req.valid('json'));
+    const input = c.req.valid('json');
+    const result = await authService.login(input);
     if (!usesRefreshCookie(c)) return ok(c, result, 'Login successful');
 
     const { refreshToken, ...body } = result;
-    writeRefreshCookie(c, refreshToken);
+    const cookieMaxAge =
+      input.rememberMe === true
+        ? REMEMBER_ME_REFRESH_TOKEN_TTL_SEC
+        : input.rememberMe === false
+          ? null
+          : REFRESH_TOKEN_TTL_SEC;
+    writeRefreshCookie(c, refreshToken, cookieMaxAge);
     return ok(c, body, 'Login successful');
   })
   .post(
@@ -86,4 +100,32 @@ export const authRoutes = new Hono<AppEnv>()
   })
   .get('/me', jwtAuthMiddleware, async (c) =>
     ok(c, await authService.me(c.get('authUser'), c.get('userSub'))),
+  )
+  .put(
+    '/profile',
+    jwtAuthMiddleware,
+    auditOperation('profile.update', 'user'),
+    zValidator('json', updateProfileSchema, zodErrorHook),
+    async (c) => {
+      const actor = c.get('authUser');
+      const result = await authService.updateProfile(actor.id, c.req.valid('json'));
+      annotateAudit(c, actor.id);
+      return ok(c, result, 'Profile updated');
+    },
+  )
+  .put(
+    '/password',
+    jwtAuthMiddleware,
+    auditOperation('profile.password.update', 'user'),
+    zValidator('json', changePasswordSchema, zodErrorHook),
+    async (c) => {
+      const actor = c.get('authUser');
+      const result = await authService.changePassword(
+        actor.id,
+        c.req.valid('json'),
+        c.get('sessionId'),
+      );
+      annotateAudit(c, actor.id, { passwordReset: true });
+      return ok(c, result, 'Password updated');
+    },
   );

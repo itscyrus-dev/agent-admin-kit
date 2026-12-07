@@ -4,7 +4,7 @@
 
 | 要修改的内容       | 入口                                                                                                     |
 | ------------------ | -------------------------------------------------------------------------------------------------------- |
-| 系统管理 HTTP 接口 | `server/routes/system.ts`，按用户、角色、部门、菜单、字典和审计分组                                      |
+| 系统管理 HTTP 接口 | `server/routes/system.ts`，按用户、角色、部门、菜单和审计分组                                            |
 | 业务规则与数据读写 | `server/services/` 和 `server/store/` 中同名模块。事务和审计提交由 `server/store/repository.ts` 统一处理 |
 | 初始账号与演示数据 | `server/store/seed.ts` 处理初始化，`server/store/seeds/` 保存各领域的初始记录                            |
 | PostgreSQL 持久化  | `server/db/store/read.ts` 读取快照，`server/db/store/write.ts` 按既有顺序保存变更                        |
@@ -21,7 +21,7 @@
 
 ## 生成 CRUD 资源
 
-内置系统管理接口集中在 `server/routes/system.ts`。用户、角色、部门、菜单、字典和审计在文件中各有一组路由，业务规则在 `server/services/`。
+内置系统管理接口集中在 `server/routes/system.ts`。用户、角色、部门、菜单和审计在文件中各有一组路由，业务规则在 `server/services/`。
 
 ```bash
 pnpm make:crud order-items --dry-run
@@ -114,4 +114,4 @@ docker compose --env-file .env.production.local \
 
 `DATABASE_URL` 配置主库，`DATABASE_READ_URL` 可选配置已有读副本。副本的连接池大小由 `PG_READ_POOL_MAX` 控制。读副本由部署环境提供和维护。
 
-配置副本后，菜单、部门、字典类型和脚手架资源的列表接口会使用只读事务查询副本，副本查询失败时回退主库。允许短暂的复制延迟。需要立即读到刚提交的数据时，可发送 `X-Read-Consistency: primary`。JWT 会话检查、Casbin 授权、资源详情、所有写操作和迁移仍使用主库。没有配置副本时，全部请求继续使用主库。
+配置副本后，菜单、部门和脚手架资源的列表接口会使用只读事务查询副本，副本查询失败时回退主库。允许短暂的复制延迟。需要立即读到刚提交的数据时，可发送 `X-Read-Consistency: primary`。JWT 会话检查、Casbin 授权、资源详情、所有写操作和迁移仍使用主库。没有配置副本时，全部请求继续使用主库。

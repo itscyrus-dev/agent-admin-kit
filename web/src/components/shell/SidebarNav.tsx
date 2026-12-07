@@ -52,9 +52,10 @@ export function SidebarNav({
   const collapsed = !isMobile && state === 'collapsed';
 
   // Accordion mode: expand only the active group initially, and allow at most 1 open per level.
-  const [expandedGroup, setExpandedGroup] = useState<NavGroup | null>(
-    () => getNavItem(activeView).group,
-  );
+  const [expandedGroup, setExpandedGroup] = useState<NavGroup | null>(() => {
+    const activeItem = getNavItem(activeView);
+    return activeItem.hiddenInSidebar ? 'dashboard' : activeItem.group;
+  });
   const [expandedSubGroup, setExpandedSubGroup] = useState<NavSubGroup | null>(
     () => getNavItem(activeView).subGroup ?? null,
   );
@@ -68,7 +69,9 @@ export function SidebarNav({
       NAV_GROUPS.map((group) => {
         const items = NAV_ITEMS.filter(
           (item) =>
-            item.group === group.id && (!allowedViews || allowedViews.has(item.id)),
+            item.group === group.id &&
+            !item.hiddenInSidebar &&
+            (!allowedViews || allowedViews.has(item.id)),
         );
         const entries: GroupEntry[] = [];
         const seenSubGroups = new Set<NavSubGroup>();

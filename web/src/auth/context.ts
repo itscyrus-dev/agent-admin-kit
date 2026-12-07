@@ -21,6 +21,7 @@ export interface AuthContextValue {
   switchAccount: (username: string, password?: string) => Promise<AuthUserProfile>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<AuthUserProfile | null>;
+  setUserProfile: (profile: AuthUserProfile) => void;
   lock: (passcode: string) => void;
   unlock: () => void;
 }

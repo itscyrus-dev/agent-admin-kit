@@ -1,11 +1,10 @@
 import type { PoolClient } from 'pg';
 import type { DashboardView } from '@shared/dashboard';
-import type { DictItem, EntityStatus, MenuType } from '@shared/rbac';
+import type { EntityStatus, MenuType } from '@shared/rbac';
 import type { UploadedFileRecord } from '@shared/upload';
 import type {
   StoreData,
   StoredDepartment,
-  StoredDictType,
   StoredMenu,
   StoredRole,
   StoredUser,
@@ -53,6 +52,7 @@ export async function loadStoreFromPostgres(client: PoolClient): Promise<StoreDa
     name: string;
     email: string;
     phone: string;
+    bio: string;
     password_hash: string;
     department_id: string;
     role_ids: unknown;
@@ -76,26 +76,6 @@ export async function loadStoreFromPostgres(client: PoolClient): Promise<StoreDa
     visible: boolean;
     status: EntityStatus;
   }>('SELECT * FROM menus ORDER BY sort_order ASC, id ASC');
-  const dictTypeRes = await client.query<{
-    id: string;
-    code: string;
-    name: string;
-    name_zh: string;
-    status: EntityStatus;
-    remark: string;
-    created_at: string;
-  }>('SELECT * FROM dict_types ORDER BY created_at ASC, id ASC');
-  const dictItemRes = await client.query<{
-    id: string;
-    type_code: string;
-    label: string;
-    label_zh: string;
-    value: string;
-    color: DictItem['color'];
-    sort_order: number;
-    status: EntityStatus;
-    remark: string;
-  }>('SELECT * FROM dict_items ORDER BY sort_order ASC, id ASC');
   const uploadRes = await client.query<{
     id: string;
     original_name: string;
@@ -137,6 +117,7 @@ export async function loadStoreFromPostgres(client: PoolClient): Promise<StoreDa
     name: r.name,
     email: r.email,
     phone: r.phone,
+    bio: r.bio ?? '',
     passwordHash: r.password_hash,
     departmentId: r.department_id,
     roleIds: toStringArray(r.role_ids),
@@ -162,28 +143,6 @@ export async function loadStoreFromPostgres(client: PoolClient): Promise<StoreDa
     status: r.status,
   }));
 
-  const dictTypes: StoredDictType[] = dictTypeRes.rows.map((r) => ({
-    id: r.id,
-    code: r.code,
-    name: r.name,
-    nameZh: r.name_zh,
-    status: r.status,
-    remark: r.remark,
-    createdAt: toNumber(r.created_at),
-  }));
-
-  const dictItems: DictItem[] = dictItemRes.rows.map((r) => ({
-    id: r.id,
-    typeCode: r.type_code,
-    label: r.label,
-    labelZh: r.label_zh,
-    value: r.value,
-    color: r.color,
-    order: r.sort_order,
-    status: r.status,
-    remark: r.remark,
-  }));
-
   const uploads: UploadedFileRecord[] = uploadRes.rows.map((r) => ({
     id: r.id,
     originalName: r.original_name,
@@ -200,8 +159,6 @@ export async function loadStoreFromPostgres(client: PoolClient): Promise<StoreDa
     roles,
     menus,
     departments,
-    dictTypes,
-    dictItems,
     uploads,
   };
 }

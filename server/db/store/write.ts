@@ -46,8 +46,6 @@ export async function saveStoreChanges(
   snapshot: StoreData,
 ): Promise<void> {
   const tables = [
-    ['dict_items', before.dictItems, snapshot.dictItems],
-    ['dict_types', before.dictTypes, snapshot.dictTypes],
     ['uploads', before.uploads, snapshot.uploads],
     ['menus', before.menus, snapshot.menus],
     ['users', before.users, snapshot.users],
@@ -124,13 +122,14 @@ export async function saveStoreChanges(
 
   for (const u of changedRows(before.users, snapshot.users)) {
     await client.query(
-      `INSERT INTO users (id, username, name, email, phone, password_hash, department_id, role_ids, status, remark, last_login_at, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13)
+      `INSERT INTO users (id, username, name, email, phone, bio, password_hash, department_id, role_ids, status, remark, last_login_at, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, $13, $14)
        ON CONFLICT (id) DO UPDATE SET
          username = EXCLUDED.username,
          name = EXCLUDED.name,
          email = EXCLUDED.email,
          phone = EXCLUDED.phone,
+         bio = EXCLUDED.bio,
          password_hash = EXCLUDED.password_hash,
          department_id = EXCLUDED.department_id,
          role_ids = EXCLUDED.role_ids,
@@ -145,6 +144,7 @@ export async function saveStoreChanges(
         u.name,
         u.email,
         u.phone,
+        u.bio ?? '',
         u.passwordHash,
         u.departmentId,
         JSON.stringify(u.roleIds),
@@ -189,48 +189,6 @@ export async function saveStoreChanges(
         m.order,
         m.visible,
         m.status,
-      ],
-    );
-  }
-
-  for (const dt of changedRows(before.dictTypes, snapshot.dictTypes)) {
-    await client.query(
-      `INSERT INTO dict_types (id, code, name, name_zh, status, remark, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       ON CONFLICT (id) DO UPDATE SET
-         code = EXCLUDED.code,
-         name = EXCLUDED.name,
-         name_zh = EXCLUDED.name_zh,
-         status = EXCLUDED.status,
-         remark = EXCLUDED.remark,
-         created_at = EXCLUDED.created_at`,
-      [dt.id, dt.code, dt.name, dt.nameZh, dt.status, dt.remark, dt.createdAt],
-    );
-  }
-
-  for (const di of changedRows(before.dictItems, snapshot.dictItems)) {
-    await client.query(
-      `INSERT INTO dict_items (id, type_code, label, label_zh, value, color, sort_order, status, remark)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-       ON CONFLICT (id) DO UPDATE SET
-         type_code = EXCLUDED.type_code,
-         label = EXCLUDED.label,
-         label_zh = EXCLUDED.label_zh,
-         value = EXCLUDED.value,
-         color = EXCLUDED.color,
-         sort_order = EXCLUDED.sort_order,
-         status = EXCLUDED.status,
-         remark = EXCLUDED.remark`,
-      [
-        di.id,
-        di.typeCode,
-        di.label,
-        di.labelZh,
-        di.value,
-        di.color,
-        di.order,
-        di.status,
-        di.remark,
       ],
     );
   }

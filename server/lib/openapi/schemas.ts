@@ -2,8 +2,6 @@ import { z } from 'zod';
 import {
   casbinEnforceSchema,
   createDepartmentSchema,
-  createDictItemSchema,
-  createDictTypeSchema,
   createMenuSchema,
   createRoleSchema,
   updateStatusSchema,
@@ -18,6 +16,8 @@ const identity = z.object({ id: string, name: string });
 export const profile = identity.extend({
   username: string,
   email: string,
+  phone: string,
+  bio: string,
   avatar: string.optional(),
   departmentId: string,
   departmentName: string,
@@ -26,9 +26,8 @@ export const profile = identity.extend({
   permissions: strings,
 });
 export const user = profile
-  .omit({ avatar: true, roles: true, permissions: true })
+  .omit({ avatar: true, bio: true, roles: true, permissions: true })
   .extend({
-    phone: string,
     roleIds: strings,
     roleCodes: strings,
     status,
@@ -78,12 +77,6 @@ export function treeSchema(schema: z.ZodObject, name: string) {
   };
 }
 
-export const dictType = createDictTypeSchema.extend({
-  id: string,
-  createdAt: number,
-  itemCount: count,
-});
-export const dictItem = createDictItemSchema.extend({ id: string, typeCode: string });
 export const casbinPolicy = casbinEnforceSchema;
 export const upload = z.object({
   id: string,

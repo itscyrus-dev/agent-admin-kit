@@ -6,6 +6,7 @@ export interface AppEnv {
     requestId: string;
     authUser: AuthUserProfile;
     userSub: string;
+    sessionId?: string;
     auditOperation?: AuditedOperation;
   };
 }

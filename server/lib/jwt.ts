@@ -3,6 +3,7 @@ import { getJwtSecret } from '@server/config';
 
 export const ACCESS_TOKEN_TTL_SEC = 60 * 15; // 15 minutes
 export const REFRESH_TOKEN_TTL_SEC = 60 * 60 * 24 * 7; // 7 days
+export const REMEMBER_ME_REFRESH_TOKEN_TTL_SEC = 60 * 60 * 24 * 30; // 30 days
 
 const JWT_ALG = 'HS256' as const;
 const SESSION_ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -51,6 +52,7 @@ export async function signAccessToken(
 export async function signRefreshToken(
   userId: string,
   sessionId: string,
+  ttlSec = REFRESH_TOKEN_TTL_SEC,
 ): Promise<string> {
   const nowSec = Math.floor(Date.now() / 1000);
   const payload = {
@@ -58,7 +60,7 @@ export async function signRefreshToken(
     sid: sessionId,
     type: 'refresh',
     iat: nowSec,
-    exp: nowSec + REFRESH_TOKEN_TTL_SEC,
+    exp: nowSec + ttlSec,
   };
   return sign(payload, getJwtSecret(), JWT_ALG);
 }

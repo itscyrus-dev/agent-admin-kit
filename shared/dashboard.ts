@@ -9,12 +9,12 @@ export type WindowDays = 7 | 14 | 30 | 90;
 export type DashboardView =
   | 'overview'
   | 'analytics'
+  | 'profile'
   | 'system-users'
   | 'system-roles'
   | 'system-menus'
+  // <demos-only:replace with="  | 'system-departments';">
   | 'system-departments'
-  // <demos-only:replace with="  | 'system-dicts';">
-  | 'system-dicts'
   | 'components'
   | 'kit-forms'
   | 'kit-inputs'

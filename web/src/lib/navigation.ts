@@ -1,5 +1,4 @@
 import {
-  IconBook2,
   IconBuildingCommunity,
   IconChartBar,
   IconHome,
@@ -8,6 +7,7 @@ import {
   IconListTree,
   IconSettings,
   IconShieldLock,
+  IconUserCircle,
   IconUsers,
   // <demos-only>
   IconAdjustments,
@@ -27,8 +27,8 @@ import {
 import type { PermissionCode } from '@shared/auth';
 import type { DashboardView } from '@shared/dashboard';
 
-// <demos-only:replace with="export type NavGroup = 'dashboard' | 'system';">
-export type NavGroup = 'dashboard' | 'system' | 'demos';
+// <demos-only:replace with="export type NavGroup = 'dashboard' | 'system' | 'account';">
+export type NavGroup = 'dashboard' | 'system' | 'account' | 'demos';
 // </demos-only:replace>
 // <demos-only:replace with="export type NavSubGroup = never;">
 export type NavSubGroup = 'forms' | 'data' | 'feedback';
@@ -62,7 +62,8 @@ export interface NavItemConfig {
   groupLabelKey: NavGroupLabelKey;
   groupIcon: Icon;
   icon: Icon;
-  permission: PermissionCode;
+  permission?: PermissionCode;
+  hiddenInSidebar?: boolean;
 }
 
 export const NAV_GROUPS: readonly NavGroupConfig[] = [
@@ -75,6 +76,11 @@ export const NAV_GROUPS: readonly NavGroupConfig[] = [
     id: 'system',
     labelKey: 'nav.group.system',
     icon: IconSettings,
+  },
+  {
+    id: 'account',
+    labelKey: 'nav.group.account',
+    icon: IconUserCircle,
   },
   // <demos-only>
   {
@@ -134,6 +140,18 @@ export const NAV_ITEMS: readonly NavItemConfig[] = [
     permission: 'dashboard:analytics:view',
   },
   {
+    id: 'profile',
+    labelKey: 'nav.profile.label',
+    titleKey: 'nav.profile.title',
+    label: 'Profile',
+    title: 'Personal Center',
+    group: 'account',
+    groupLabelKey: 'nav.group.account',
+    groupIcon: IconUserCircle,
+    icon: IconUserCircle,
+    hiddenInSidebar: true,
+  },
+  {
     id: 'system-users',
     labelKey: 'nav.system-users.label',
     titleKey: 'nav.system-users.title',
@@ -180,18 +198,6 @@ export const NAV_ITEMS: readonly NavItemConfig[] = [
     groupIcon: IconSettings,
     icon: IconBuildingCommunity,
     permission: 'system:dept:read',
-  },
-  {
-    id: 'system-dicts',
-    labelKey: 'nav.system-dicts.label',
-    titleKey: 'nav.system-dicts.title',
-    label: 'Dictionaries',
-    title: 'System Dictionaries',
-    group: 'system',
-    groupLabelKey: 'nav.group.system',
-    groupIcon: IconSettings,
-    icon: IconBook2,
-    permission: 'system:dict:read',
   },
   // <demos-only>
   {
@@ -337,7 +343,7 @@ export function getNavSubGroup(
   return NAV_SUB_GROUPS.find((item) => item.id === subGroup);
 }
 
-export function getRequiredPermission(view: DashboardView): PermissionCode {
+export function getRequiredPermission(view: DashboardView): PermissionCode | undefined {
   return getNavItem(view).permission;
 }
 

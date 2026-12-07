@@ -567,7 +567,14 @@
   --control-bg: #242428;
   --control-bg-hover: #2e2e34;
   --card: #1c1c20;
+  --selected-bg: color-mix(in srgb, var(--primary) 22%, #141417);
+  --selected-foreground: #fafafa;
   color: #f4f4f5;
+}
+
+:root:not(.dark):not([data-theme-palette])[data-dark-header='true'] .topbar-row {
+  --selected-bg: #242428;
+  --selected-foreground: #f4f4f5;
 }
 
 /* Visual accessibility modes */

@@ -14,7 +14,6 @@ import { getReadPool, isPostgresConfigured, waitForDatabase } from '@server/db/p
 import { inTransaction } from '@server/db/transaction';
 import { insertAudit, listAudit } from './audit';
 import { createDepartmentsStore } from './departments';
-import { createDictsStore } from './dicts';
 import { createMenusStore } from './menus';
 import { createRolesStore } from './roles';
 import { EMPTY_STORE, prepareStore } from './seed';
@@ -26,7 +25,6 @@ import { createUsersStore } from './users';
 export type {
   StoreData,
   StoredDepartment,
-  StoredDictType,
   StoredMenu,
   StoredRole,
   StoredUser,
@@ -57,8 +55,6 @@ function isValidStoreData(raw: unknown): raw is StoreData {
     candidate.roles.length > 0 &&
     Array.isArray(candidate.menus) &&
     Array.isArray(candidate.departments) &&
-    Array.isArray(candidate.dictTypes) &&
-    Array.isArray(candidate.dictItems) &&
     Array.isArray(candidate.uploads)
   );
 }
@@ -102,7 +98,6 @@ class Repository {
       ...createRolesStore(store),
       ...createMenusStore(store),
       ...createDepartmentsStore(store),
-      ...createDictsStore(store),
       ...createSessionsStore(store),
       ...createUploadsStore(store),
     });
