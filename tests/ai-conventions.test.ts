@@ -420,6 +420,36 @@ describe('checkAiConventions — styling, icons & frontend API rules', () => {
       2,
     );
   });
+
+  it('flags native date/time inputs in web/src/pages (no-native-date-inputs-in-pages)', () => {
+    const result = runFixtureCheck(
+      {
+        'web/src/pages/BadDatePage.tsx': [
+          "import { Input } from '@/components/ui/input';",
+          'export function BadDateFilter() {',
+          '  return (',
+          '    <div>',
+          '      <input type="date" />',
+          '      <Input type="datetime-local" />',
+          '      <Input type="search" />',
+          '    </div>',
+          '  );',
+          '}',
+        ].join('\n'),
+      },
+      { skipSpecIntegrity: true },
+    );
+    assertRuleTriggered(
+      result,
+      'no-native-date-inputs-in-pages',
+      'web/src/pages/BadDatePage.tsx',
+    );
+    assert.equal(
+      result.violations.filter((v) => v.rule === 'no-native-date-inputs-in-pages')
+        .length,
+      2,
+    );
+  });
 });
 
 describe('checkAiConventions — boundaries, type safety, server envelopes & i18n', () => {
