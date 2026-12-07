@@ -266,6 +266,47 @@ import { AreaTrendChart, DonutPieChart } from '@/components/kit';
 </div>;
 ```
 
+### Recipe F: Date & Time Range Filter in `CrudSearchForm` (`DateTimeRangePicker`)
+
+Always use `DateTimeRangePicker` from `@/components/kit` for creation-time, order-time, or audit-time range filters instead of native `<input type="date">` / `<input type="datetime-local">` pairs. Full-day ranges (`00:00 ~ 23:59`) automatically display compactly as `YYYY-MM-DD ~ YYYY-MM-DD`, while custom times auto-fit their full `YYYY-MM-DD HH:mm ~ YYYY-MM-DD HH:mm` string without truncation.
+
+```tsx
+import { useState } from 'react';
+import {
+  CrudSearchForm,
+  DateTimeRangePicker,
+  type DateTimeRangeValue,
+} from '@/components/kit';
+
+const [createdRange, setCreatedRange] = useState<DateTimeRangeValue | null>(null);
+
+<CrudSearchForm
+  fields={[
+    {
+      key: 'createdAt',
+      label: t('sysUsers.field.createdAt'),
+      htmlFor: 'filter-created-at',
+      content: (
+        <DateTimeRangePicker
+          id="filter-created-at"
+          ariaLabel={t('sysUsers.field.createdAt')}
+          value={createdRange}
+          onChange={(next) => {
+            setCreatedRange(next);
+            setPage(1);
+          }}
+        />
+      ),
+    },
+  ]}
+  onReset={() => {
+    setCreatedRange(null);
+    setPage(1);
+  }}
+  canReset={createdRange !== null}
+/>;
+```
+
 ---
 
 ## 4. Complete Primitive Inventory (`web/src/components/ui/`)

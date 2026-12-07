@@ -50,6 +50,35 @@ const NO_EXPLICIT_ANY_ALLOWLIST = new Set([
 
 const RAW_HTML_TABLE_TAGS = new Set(['table', 'thead', 'tbody', 'tr', 'td']);
 const RAW_FORM_CONTROL_TAGS = new Set(['select', 'textarea']);
+const DISALLOWED_DATE_INPUT_TYPES = new Set([
+  'date',
+  'datetime-local',
+  'time',
+  'month',
+  'week',
+]);
+
+function getJsxStringAttribute(
+  attributes: ts.JsxAttributes,
+  attrName: string,
+): string | null {
+  for (const prop of attributes.properties) {
+    if (!ts.isJsxAttribute(prop) || !ts.isIdentifier(prop.name)) continue;
+    if (prop.name.text !== attrName || !prop.initializer) continue;
+    if (ts.isStringLiteral(prop.initializer)) {
+      return prop.initializer.text;
+    }
+    if (
+      ts.isJsxExpression(prop.initializer) &&
+      prop.initializer.expression &&
+      (ts.isStringLiteral(prop.initializer.expression) ||
+        ts.isNoSubstitutionTemplateLiteral(prop.initializer.expression))
+    ) {
+      return prop.initializer.expression.text;
+    }
+  }
+  return null;
+}
 
 const BROWSER_DIALOG_NAMES = new Set(['alert', 'confirm', 'prompt']);
 const GLOBAL_RECEIVERS = new Set(['window', 'globalThis', 'self']);
@@ -786,6 +815,17 @@ export function checkAiConventions(
             line,
             message: `Raw HTML form control '<${tag}>' is forbidden in web/src/pages/. Use '@/components/ui/${tag}' or 'CrudSearchSelect'.`,
           });
+        }
+        if (tag === 'input' || tag === 'Input') {
+          const inputType = getJsxStringAttribute(node.attributes, 'type');
+          if (inputType && DISALLOWED_DATE_INPUT_TYPES.has(inputType)) {
+            violations.push({
+              rule: 'no-native-date-inputs-in-pages',
+              file: relPath,
+              line,
+              message: `Native date/time input '<${tag} type="${inputType}">' is forbidden in web/src/pages/. Use 'DateTimeRangePicker' from '@/components/kit'.`,
+            });
+          }
         }
       }
 
