@@ -503,7 +503,7 @@ export function SystemMenusPage() {
           value={searchInput}
           placeholder={t('crud.search')}
           onChange={(event) => setSearchInput(event.target.value)}
-          className="h-9 w-full rounded-xl px-3 text-[13px] sm:w-52"
+          className="h-9 w-full rounded-xl px-3 sm:w-52"
         />
       ),
     },
@@ -960,7 +960,7 @@ export function SystemMenusPage() {
               >
                 <SelectTrigger
                   id={`${idPrefix}-parent`}
-                  className="h-9 w-full rounded-lg border border-input bg-transparent px-3 text-sm"
+                  className="h-9 w-full rounded-lg border border-input bg-transparent px-3"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -998,7 +998,7 @@ export function SystemMenusPage() {
               >
                 <SelectTrigger
                   id={`${idPrefix}-type`}
-                  className="h-9 w-full rounded-lg border border-input bg-transparent px-3 text-sm"
+                  className="h-9 w-full rounded-lg border border-input bg-transparent px-3"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -1178,7 +1178,7 @@ export function SystemMenusPage() {
               >
                 <SelectTrigger
                   id={`${idPrefix}-status`}
-                  className="h-9 w-full rounded-lg border border-input bg-transparent px-3 text-sm"
+                  className="h-9 w-full rounded-lg border border-input bg-transparent px-3"
                 >
                   <SelectValue />
                 </SelectTrigger>

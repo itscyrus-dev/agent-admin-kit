@@ -57,7 +57,7 @@ export function CrudSearchSelect({
         id={id}
         aria-label={ariaLabel}
         className={cn(
-          'touch-target h-9 min-h-9 w-full min-w-0 gap-2 rounded-xl bg-[var(--control-bg)] px-3 text-[13px] font-medium text-foreground shadow-none hover:bg-[var(--control-bg-hover)] sm:w-auto sm:max-w-[240px]',
+          'touch-target h-9 min-h-9 w-full min-w-0 gap-2 rounded-xl bg-[var(--control-bg)] px-3 text-[0.8125rem] leading-5 font-medium text-foreground shadow-none hover:bg-[var(--control-bg-hover)] sm:w-auto sm:max-w-[240px]',
           className,
         )}
       >
@@ -79,7 +79,7 @@ export function CrudSearchSelect({
       <SelectContent position="popper" align="start" className="rounded-xl">
         <SelectGroup>
           {options.map((opt) => (
-            <SelectItem key={opt.value} value={opt.value} className="text-[13px]">
+            <SelectItem key={opt.value} value={opt.value} className="text-[0.8125rem]">
               {opt.label}
             </SelectItem>
           ))}

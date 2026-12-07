@@ -243,7 +243,7 @@ export function DataTable<TData extends RowData>({
                   onChange={(event) => onSearchChange(event.target.value)}
                   placeholder={searchPlaceholder}
                   aria-label={labels?.searchAria ?? searchPlaceholder}
-                  className="h-8 rounded-xl bg-[var(--control-bg)] pr-8 pl-8 text-xs shadow-none [&::-webkit-search-cancel-button]:hidden"
+                  className="h-8 rounded-xl bg-[var(--control-bg)] pr-8 pl-8 shadow-none [&::-webkit-search-cancel-button]:hidden"
                 />
                 {searchValue ? (
                   <Button

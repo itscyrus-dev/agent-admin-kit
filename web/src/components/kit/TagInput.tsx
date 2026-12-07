@@ -84,7 +84,7 @@ export function TagInput({
         onKeyDown={handleKeyDown}
         onBlur={() => commitTag(draft)}
         onChange={(event) => setDraft(event.target.value)}
-        className="min-w-24 flex-1 bg-transparent px-1 py-0.5 text-sm text-foreground outline-none placeholder:text-xs placeholder:text-muted-foreground disabled:cursor-not-allowed"
+        className="min-w-24 flex-1 bg-transparent px-1 py-0.5 text-base leading-normal text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground/75 disabled:cursor-not-allowed md:text-[0.8125rem] md:leading-5"
       />
     </div>
   );

@@ -71,7 +71,7 @@ export function IconPicker({
           disabled={disabled}
           data-slot="icon-picker-trigger"
           className={cn(
-            'h-9 w-full justify-between rounded-xl border border-transparent bg-[var(--control-bg)] px-3 text-sm font-normal text-foreground shadow-none hover:bg-[var(--control-bg-hover)] focus-visible:border-primary',
+            'h-9 w-full justify-between rounded-xl border border-transparent bg-[var(--control-bg)] px-3 text-[0.8125rem] leading-5 font-normal text-foreground shadow-none hover:bg-[var(--control-bg-hover)] focus-visible:border-primary',
             className,
           )}
         >
@@ -90,9 +90,7 @@ export function IconPicker({
                   aria-hidden="true"
                   className="size-4 text-muted-foreground"
                 />
-                <span className="truncate text-xs text-muted-foreground">
-                  {placeholder}
-                </span>
+                <span className="truncate text-muted-foreground/75">{placeholder}</span>
               </>
             )}
           </span>

@@ -247,7 +247,7 @@ export function LoginPage({
                 <SelectTrigger
                   data-slot="login-demo-select"
                   aria-label={t('login.quickAccounts')}
-                  className="h-10 w-full rounded-lg border-border bg-card px-3 text-sm"
+                  className="h-10 w-full rounded-lg border-border bg-card px-3"
                 >
                   <SelectValue placeholder={t('login.quickAccounts')} />
                 </SelectTrigger>
@@ -291,7 +291,7 @@ export function LoginPage({
                   enterKeyHint="next"
                   required
                   autoFocus
-                  className="h-10 rounded-lg border-border bg-card px-3 text-sm"
+                  className="h-10 rounded-lg border-border bg-card px-3"
                 />
                 {hasUsernameError ? (
                   <FieldError id="login-account-error">

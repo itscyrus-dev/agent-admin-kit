@@ -505,7 +505,7 @@ function ProfileContent({ user, onProfileUpdated }: ProfileContentProps) {
                     aria-describedby={
                       profileErrors.name ? `${idPrefix}-name-error` : undefined
                     }
-                    className="h-10 rounded-lg border-border bg-card px-3 text-sm"
+                    className="h-10 rounded-lg border-border bg-card px-3"
                   />
                   {profileErrors.name ? (
                     <FieldError id={`${idPrefix}-name-error`}>
@@ -530,7 +530,7 @@ function ProfileContent({ user, onProfileUpdated }: ProfileContentProps) {
                     value={user.username}
                     disabled
                     aria-describedby={`${idPrefix}-username-hint`}
-                    className="h-10 rounded-lg border-border bg-muted/50 px-3 text-sm text-muted-foreground"
+                    className="h-10 rounded-lg border-border bg-muted/50 px-3 text-muted-foreground"
                   />
                   <FieldDescription
                     id={`${idPrefix}-username-hint`}
@@ -612,7 +612,7 @@ function ProfileContent({ user, onProfileUpdated }: ProfileContentProps) {
                     aria-describedby={
                       profileErrors.email ? `${idPrefix}-email-error` : undefined
                     }
-                    className="h-10 rounded-lg border-border bg-card px-3 text-sm"
+                    className="h-10 rounded-lg border-border bg-card px-3"
                   />
                   {profileErrors.email ? (
                     <FieldError id={`${idPrefix}-email-error`}>
@@ -665,7 +665,7 @@ function ProfileContent({ user, onProfileUpdated }: ProfileContentProps) {
                     aria-describedby={
                       profileErrors.phone ? `${idPrefix}-phone-error` : undefined
                     }
-                    className="h-10 rounded-lg border-border bg-card px-3 text-sm tabular-nums"
+                    className="h-10 rounded-lg border-border bg-card px-3 tabular-nums"
                   />
                   {profileErrors.phone ? (
                     <FieldError id={`${idPrefix}-phone-error`}>
@@ -715,7 +715,7 @@ function ProfileContent({ user, onProfileUpdated }: ProfileContentProps) {
                     aria-describedby={
                       profileErrors.bio ? `${idPrefix}-bio-error` : undefined
                     }
-                    className="min-h-24 resize-y rounded-lg border-border bg-card px-3 py-2 text-sm"
+                    className="min-h-24 resize-y rounded-lg border-border bg-card px-3 py-2"
                   />
                   <div className="flex items-center justify-between gap-2">
                     <div>
