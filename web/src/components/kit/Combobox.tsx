@@ -62,7 +62,9 @@ export function Combobox({
             className,
           )}
         >
-          <span className={cn('truncate', !selected && 'text-muted-foreground')}>
+          <span
+            className={cn('truncate', !selected && 'text-xs text-muted-foreground')}
+          >
             {selected ? selected.label : placeholder}
           </span>
 
