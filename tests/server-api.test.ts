@@ -605,3 +605,57 @@ test('allows any authenticated user to update own profile and password while rev
     );
   }
 });
+
+test('filters system users and CSV export payload by createdFrom and createdTo timestamps', async () => {
+  const { accessToken } = await login('super');
+  const allRes = await request(
+    '/system/users?page=1&pageSize=100',
+    'GET',
+    undefined,
+    accessToken,
+  );
+  assert.equal(allRes.status, 200);
+  const allUsers = (await allRes.json()).data.items as Array<{
+    id: string;
+    createdAt: number;
+  }>;
+  assert.ok(allUsers.length >= 4);
+
+  const sortedByCreated = [...allUsers].sort((a, b) => a.createdAt - b.createdAt);
+  const from = sortedByCreated[1]!.createdAt;
+  const to = sortedByCreated[3]!.createdAt;
+  const expectedIds = sortedByCreated
+    .filter((user) => user.createdAt >= from && user.createdAt <= to)
+    .map((user) => user.id);
+
+  const filteredRes = await request(
+    `/system/users?page=1&pageSize=100&createdFrom=${from}&createdTo=${to}`,
+    'GET',
+    undefined,
+    accessToken,
+  );
+  assert.equal(filteredRes.status, 200);
+  const filteredItems = (await filteredRes.json()).data.items as Array<{
+    id: string;
+    createdAt: number;
+  }>;
+  assert.deepEqual(filteredItems.map((u) => u.id).sort(), [...expectedIds].sort());
+
+  const exportedRes = await request(
+    '/system/users/export',
+    'POST',
+    { page: 1, pageSize: 100, createdFrom: from, createdTo: to },
+    accessToken,
+  );
+  assert.equal(exportedRes.status, 200);
+  const exportedItems = (await exportedRes.json()).data.items as Array<{ id: string }>;
+  assert.deepEqual(exportedItems.map((u) => u.id).sort(), [...expectedIds].sort());
+
+  const invalidRes = await request(
+    `/system/users?page=1&pageSize=10&createdFrom=${to + 1}&createdTo=${from}`,
+    'GET',
+    undefined,
+    accessToken,
+  );
+  assert.equal(invalidRes.status, 400);
+});

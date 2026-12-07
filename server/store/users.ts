@@ -17,6 +17,8 @@ export interface ListUsersFilter {
   status?: EntityStatus;
   departmentId?: string;
   roleId?: string;
+  createdFrom?: number;
+  createdTo?: number;
   sortBy?: string;
   sortOrder?: 'asc' | 'desc';
 }
@@ -144,6 +146,16 @@ export function createUsersStore(store: StoreAccess) {
         items = items.filter(
           (u) => u.roleIds.includes(targetRoleId) || u.roleCodes.includes(targetRoleId),
         );
+      }
+
+      if (filter.createdFrom !== undefined) {
+        const createdFrom = filter.createdFrom;
+        items = items.filter((u) => u.createdAt >= createdFrom);
+      }
+
+      if (filter.createdTo !== undefined) {
+        const createdTo = filter.createdTo;
+        items = items.filter((u) => u.createdAt <= createdTo);
       }
 
       if (filter.sortBy) {
