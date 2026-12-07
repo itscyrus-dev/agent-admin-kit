@@ -90,7 +90,9 @@ export function IconPicker({
                   aria-hidden="true"
                   className="size-4 text-muted-foreground"
                 />
-                <span className="truncate text-muted-foreground">{placeholder}</span>
+                <span className="truncate text-xs text-muted-foreground">
+                  {placeholder}
+                </span>
               </>
             )}
           </span>
