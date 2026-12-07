@@ -25,9 +25,17 @@ CREATE OR REPLACE TRIGGER users_store_revision AFTER INSERT OR UPDATE OR DELETE 
   FOR EACH STATEMENT EXECUTE FUNCTION advance_app_store_revision();
 CREATE OR REPLACE TRIGGER menus_store_revision AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON menus
   FOR EACH STATEMENT EXECUTE FUNCTION advance_app_store_revision();
-CREATE OR REPLACE TRIGGER dict_types_store_revision AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON dict_types
-  FOR EACH STATEMENT EXECUTE FUNCTION advance_app_store_revision();
-CREATE OR REPLACE TRIGGER dict_items_store_revision AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON dict_items
-  FOR EACH STATEMENT EXECUTE FUNCTION advance_app_store_revision();
+DO $$
+BEGIN
+  IF to_regclass('dict_types') IS NOT NULL THEN
+    CREATE OR REPLACE TRIGGER dict_types_store_revision AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON dict_types
+      FOR EACH STATEMENT EXECUTE FUNCTION advance_app_store_revision();
+  END IF;
+  IF to_regclass('dict_items') IS NOT NULL THEN
+    CREATE OR REPLACE TRIGGER dict_items_store_revision AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON dict_items
+      FOR EACH STATEMENT EXECUTE FUNCTION advance_app_store_revision();
+  END IF;
+END
+$$;
 CREATE OR REPLACE TRIGGER uploads_store_revision AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON uploads
   FOR EACH STATEMENT EXECUTE FUNCTION advance_app_store_revision();
