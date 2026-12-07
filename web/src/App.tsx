@@ -21,7 +21,6 @@ const FIXED_VIEWPORT_VIEWS = new Set<DashboardView>([
   'system-roles',
   'system-menus',
   'system-departments',
-  'system-dicts',
   // <demos-only>
   'kit-table',
   // </demos-only>
@@ -29,6 +28,9 @@ const FIXED_VIEWPORT_VIEWS = new Set<DashboardView>([
 
 const LazyAnalyticsPage = lazy(() =>
   import('@/pages/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })),
+);
+const LazyProfilePage = lazy(() =>
+  import('@/pages/ProfilePage').then((m) => ({ default: m.ProfilePage })),
 );
 const LazySystemUsersPage = lazy(() =>
   import('@/pages/system/SystemUsersPage').then((m) => ({
@@ -48,11 +50,6 @@ const LazySystemMenusPage = lazy(() =>
 const LazySystemDepartmentsPage = lazy(() =>
   import('@/pages/system/SystemDepartmentsPage').then((m) => ({
     default: m.SystemDepartmentsPage,
-  })),
-);
-const LazySystemDictsPage = lazy(() =>
-  import('@/pages/system/SystemDictsPage').then((m) => ({
-    default: m.SystemDictsPage,
   })),
 );
 // <demos-only>
@@ -134,7 +131,10 @@ export function App() {
 
   const isDashboardView = view === 'overview' || view === 'analytics';
   const requiredPermission = getRequiredPermission(view);
-  const isForbidden = isAuthenticated && !hasPermission(requiredPermission);
+  const isForbidden =
+    isAuthenticated &&
+    requiredPermission !== undefined &&
+    !hasPermission(requiredPermission);
   const isFixedViewport =
     !isBootstrapping && !isForbidden && FIXED_VIEWPORT_VIEWS.has(view);
 
@@ -153,7 +153,7 @@ export function App() {
       );
     }
 
-    if (isForbidden) {
+    if (isForbidden && requiredPermission) {
       return (
         <PageReveal viewKey={`forbidden-${view}`}>
           <ForbiddenState
@@ -174,11 +174,11 @@ export function App() {
           className={isFixedViewport ? 'gap-3 md:min-h-0 md:flex-1' : undefined}
         >
           <Suspense fallback={<PageSkeleton />}>
+            {view === 'profile' ? <LazyProfilePage /> : null}
             {view === 'system-users' ? <LazySystemUsersPage /> : null}
             {view === 'system-roles' ? <LazySystemRolesPage /> : null}
             {view === 'system-menus' ? <LazySystemMenusPage /> : null}
             {view === 'system-departments' ? <LazySystemDepartmentsPage /> : null}
-            {view === 'system-dicts' ? <LazySystemDictsPage /> : null}
             {/* <demos-only> */}
             {view === 'components' ? (
               <LazyComponentsKitPage onNavigate={setView} />

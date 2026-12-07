@@ -76,7 +76,6 @@ First confirm the workspace is ready, then implement the following requirement s
   - **Roles & RBAC**: Role CRUD, interactive `PermissionTree` modal (tri-state parent checkboxes), and a live Casbin policy table viewer (`Policies (p)`, `Role Bindings (g)`, `Model`).
   - **Menus**: Hierarchical `directory` / `menu` / `button` permission tree table with full CRUD.
   - **Departments**: Expandable organization tree with leads, emails, and member counts.
-  - **Dictionaries**: Split master-detail enum types and badge-styled dictionary items.
 - **Reusable Common Component Kit (`web/src/components/kit/`, see [`docs/COMPONENT_KIT.md`](docs/COMPONENT_KIT.md))**:
   - `SchemaForm` & `KeyValueEditor` (declarative typed form builder + dynamic key-value editor)
   - `DataTable`, `DataTablePagination` & `DataTableColumnSettings` (shadcn/ui Data Table with sorting, search, column visibility/pinning/reordering, and pagination)
@@ -201,11 +200,11 @@ DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/react_admin pnpm db:m
 
 The development commands enable demo seeding for a fresh store. Use `DEMO_MODE=0` to initialize your own administrator or use the production deployment.
 
-| Account  | Password | Casbin Role   | Permissions                                                                                              |
-| :------- | :------- | :------------ | :------------------------------------------------------------------------------------------------------- |
-| `super`  | `123456` | `role:super`  | Full access                                                                                              |
-| `admin`  | `123456` | `role:admin`  | Manage viewer accounts, departments, dictionaries, and uploads within delegated permissions              |
-| `viewer` | `123456` | `role:viewer` | Read-only Overview, Analytics, Users, Departments, Dicts, Components, Access Demo (403 on Roles & Menus) |
+| Account  | Password | Casbin Role   | Permissions                                                                                       |
+| :------- | :------- | :------------ | :------------------------------------------------------------------------------------------------ |
+| `super`  | `123456` | `role:super`  | Full access                                                                                       |
+| `admin`  | `123456` | `role:admin`  | Manage viewer accounts, departments, and uploads within delegated permissions                     |
+| `viewer` | `123456` | `role:viewer` | Read-only Overview, Analytics, Users, Departments, Components, Access Demo (403 on Roles & Menus) |
 
 ## Available Scripts
 
@@ -262,7 +261,6 @@ API endpoints live under `/api/v1`. Business JSON responses use the envelope def
 - **System Roles & Casbin**: `GET / POST / PUT /:id / DELETE /:id` and `GET / PUT /:id/policies` at `/api/v1/system/roles`
 - **System Menus**: `GET (?tree=1) / POST / PUT /:id / DELETE /:id` at `/api/v1/system/menus`
 - **Departments**: `GET (?tree=1) / POST / PUT /:id / DELETE /:id` at `/api/v1/system/departments`
-- **Dictionaries**: Types & `/:code/items` CRUD at `/api/v1/system/dicts`
 - **RBAC Lab**: `GET /api/v1/rbac/policies` and `POST /api/v1/rbac/enforce` require `system:rbac:inspect`.
 - **File Uploads**: `GET / GET /:id / POST (multipart) / DELETE /:id` at `/api/v1/uploads`
 - **Dashboard**: `GET /api/v1/dashboard/workspaces`, `GET /api/v1/dashboard/snapshot`
@@ -319,7 +317,7 @@ const canExport = hasPermission('system:user:export');
 │       ├── i18n/                    # I18nProvider, useI18n, en & zh-CN catalogs
 │       ├── lib/                     # http.ts (JWT + 401 refresh), adminApi.ts, navigation.ts, formatters
 │       └── pages/
-│           ├── system/              # Users, Roles & Casbin, Menus, Departments, Dictionaries
+│           ├── system/              # Users, Roles & Casbin, Menus, Departments
 │           └── demos/               # Components Kit & Access Control Playground
 ├── server/                          # Backend HonoJS + JWT + Casbin RBAC + PostgreSQL service
 │   ├── app.ts                       # Hono app, CORS, /api/v1 route mounting, error envelopes
@@ -327,12 +325,12 @@ const canExport = hasPermission('system:user:export');
 │   ├── db/                          # pool.ts, migrate.ts, runMigrations.ts, pgSync.ts, migrations/*.sql
 │   ├── lib/                         # response.ts, jwt.ts, casbin.ts, dashboardData.ts
 │   ├── middleware/                  # jwtAuthMiddleware, casbinGuard(obj, act)
-│   ├── routes/                      # auth, users, roles, menus, departments, dicts, rbac, uploads, dashboard
+│   ├── routes/                      # auth, system, rbac, uploads, dashboard
 │   └── store/                       # Repository with PostgreSQL transactions and local JSON storage
 ├── shared/                          # Shared TypeScript contracts & Zod schemas (@shared/*)
 │   ├── api.ts                       # ApiResponse<T>, ErrorCode, PageQuery, PageResult<T>
 │   ├── auth.ts                      # PermissionCode, AuthUserProfile, TokenPair, login/refresh schemas
-│   ├── rbac.ts                      # User, Role, Menu, Department, Dict, Casbin types & Zod schemas
+│   ├── rbac.ts                      # User, Role, Menu, Department, Casbin types & Zod schemas
 │   ├── upload.ts                    # Upload limits, allowed MIME types, UploadedFileRecord
 │   └── dashboard.ts                 # DashboardView, DashboardFilters, DashboardSnapshot
 ├── docker/                          # api.Dockerfile, web.Dockerfile, nginx.conf

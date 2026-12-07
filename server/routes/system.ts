@@ -3,18 +3,13 @@ import { zValidator } from '@hono/zod-validator';
 import { auditQuerySchema } from '@shared/audit';
 import {
   createDepartmentSchema,
-  createDictItemSchema,
-  createDictTypeSchema,
   createMenuSchema,
   createRoleSchema,
   createUserSchema,
-  entityListQuerySchema,
   listRolesQuerySchema,
   listUsersQuerySchema,
   treeListQuerySchema,
   updateDepartmentSchema,
-  updateDictItemSchema,
-  updateDictTypeSchema,
   updateMenuSchema,
   updateRolePoliciesSchema,
   updateRoleSchema,
@@ -27,7 +22,6 @@ import { jwtAuthMiddleware } from '@server/middleware/auth';
 import { casbinGuard } from '@server/middleware/casbin';
 import { auditService } from '@server/services/audit';
 import { departmentsService } from '@server/services/departments';
-import { dictsService } from '@server/services/dicts';
 import { menusService } from '@server/services/menus';
 import { rolesService } from '@server/services/roles';
 import { usersService } from '@server/services/users';
@@ -281,94 +275,9 @@ const departmentsRoutes = new Hono<AppEnv>()
     },
   );
 
-const dictsRoutes = new Hono<AppEnv>()
-  .use('*', jwtAuthMiddleware)
-  .get(
-    '/',
-    casbinGuard('system:dict', 'read'),
-    zValidator('query', entityListQuerySchema, zodErrorHook),
-    async (c) => {
-      const types = await dictsService.listTypes(
-        c.req.valid('query'),
-        c.req.header('X-Read-Consistency'),
-      );
-      return ok(c, types);
-    },
-  )
-  .post(
-    '/',
-    auditOperation('dictionary.create', 'dictionary'),
-    casbinGuard('system:dict', 'create'),
-    zValidator('json', createDictTypeSchema, zodErrorHook),
-    (c) => {
-      const dictType = dictsService.createType(c.req.valid('json'));
-      annotateAudit(c, dictType.id);
-      return created(c, dictType, 'Dictionary created');
-    },
-  )
-  .put(
-    '/:id',
-    auditOperation('dictionary.update', 'dictionary'),
-    casbinGuard('system:dict', 'update'),
-    zValidator('json', updateDictTypeSchema, zodErrorHook),
-    (c) => {
-      const dictType = dictsService.updateType(c.req.param('id'), c.req.valid('json'));
-      return ok(c, dictType, 'Dictionary updated');
-    },
-  )
-  .delete(
-    '/:id',
-    auditOperation('dictionary.delete', 'dictionary'),
-    casbinGuard('system:dict', 'delete'),
-    (c) => {
-      const id = c.req.param('id');
-      dictsService.removeType(id);
-      return ok(c, { id, deleted: true }, 'Dictionary deleted');
-    },
-  )
-  .get('/:code/items', casbinGuard('system:dict', 'read'), (c) =>
-    ok(c, dictsService.listItems(c.req.param('code'))),
-  )
-  .post(
-    '/:code/items',
-    auditOperation('dictionary-item.create', 'dictionary-item'),
-    casbinGuard('system:dict', 'create'),
-    zValidator('json', createDictItemSchema, zodErrorHook),
-    (c) => {
-      const item = dictsService.createItem(c.req.param('code'), c.req.valid('json'));
-      annotateAudit(c, item.id);
-      return created(c, item, 'Dictionary item created');
-    },
-  )
-  .put(
-    '/:code/items/:itemId',
-    auditOperation('dictionary-item.update', 'dictionary-item', 'itemId'),
-    casbinGuard('system:dict', 'update'),
-    zValidator('json', updateDictItemSchema, zodErrorHook),
-    (c) => {
-      const item = dictsService.updateItem(
-        c.req.param('code'),
-        c.req.param('itemId'),
-        c.req.valid('json'),
-      );
-      return ok(c, item, 'Dictionary item updated');
-    },
-  )
-  .delete(
-    '/:code/items/:itemId',
-    auditOperation('dictionary-item.delete', 'dictionary-item', 'itemId'),
-    casbinGuard('system:dict', 'delete'),
-    (c) => {
-      const itemId = c.req.param('itemId');
-      dictsService.removeItem(c.req.param('code'), itemId);
-      return ok(c, { id: itemId, deleted: true }, 'Dictionary item deleted');
-    },
-  );
-
 export const systemRoutes = new Hono<AppEnv>()
   .route('/audit-logs', auditRoutes)
   .route('/users', usersRoutes)
   .route('/roles', rolesRoutes)
   .route('/menus', menusRoutes)
-  .route('/departments', departmentsRoutes)
-  .route('/dicts', dictsRoutes);
+  .route('/departments', departmentsRoutes);

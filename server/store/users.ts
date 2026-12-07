@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { PageResult } from '@shared/api';
-import type { AuthUserProfile, PermissionCode } from '@shared/auth';
+import type { AuthUserProfile, PermissionCode, UpdateProfileInput } from '@shared/auth';
 import type {
   CreateUserInput,
   EntityStatus,
@@ -102,6 +102,8 @@ export function createUsersStore(store: StoreAccess) {
         username: user.username,
         name: user.name,
         email: user.email,
+        phone: user.phone ?? '',
+        bio: user.bio ?? '',
         departmentId: user.departmentId,
         departmentName: dept?.name ?? 'Unassigned',
         roles: assignedRoles.map((r) => r.code),
@@ -234,6 +236,7 @@ export function createUsersStore(store: StoreAccess) {
         name: input.name.trim(),
         email: input.email.trim().toLowerCase(),
         phone: input.phone.trim(),
+        bio: '',
         passwordHash: await hashPassword(input.password),
         departmentId: input.departmentId,
         roleIds: [...new Set(input.roleIds)],
@@ -268,6 +271,32 @@ export function createUsersStore(store: StoreAccess) {
       user.updatedAt = Date.now();
       store.markChanged();
       return toSystemUser(user);
+    },
+
+    updateUserProfile(id: string, input: UpdateProfileInput): StoredUser | undefined {
+      const user = store.data.users.find((u) => u.id === id);
+      if (!user) return undefined;
+
+      user.name = input.name.trim();
+      user.email = input.email.trim().toLowerCase();
+      user.phone = input.phone.trim();
+      user.bio = input.bio.trim();
+      user.updatedAt = Date.now();
+      store.markChanged();
+      return user;
+    },
+
+    async updateUserPassword(
+      id: string,
+      newPassword: string,
+    ): Promise<StoredUser | undefined> {
+      const user = store.data.users.find((u) => u.id === id);
+      if (!user) return undefined;
+
+      user.passwordHash = await hashPassword(newPassword);
+      user.updatedAt = Date.now();
+      store.markChanged();
+      return user;
     },
 
     updateUserStatus(id: string, status: EntityStatus): SystemUser | undefined {

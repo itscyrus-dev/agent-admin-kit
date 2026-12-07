@@ -3,18 +3,19 @@ import { pageQuerySchema } from '@shared/api';
 import { auditEntrySchema, auditQuerySchema } from '@shared/audit';
 import { crudQuerySchema } from '@shared/crud';
 import { generatedResources } from '@server/generated/crud';
-import { loginSchema, refreshTokenSchema } from '@shared/auth';
+import {
+  changePasswordSchema,
+  loginSchema,
+  refreshTokenSchema,
+  updateProfileSchema,
+} from '@shared/auth';
 import {
   casbinEnforceSchema,
   createDepartmentSchema,
-  createDictItemSchema,
-  createDictTypeSchema,
   createMenuSchema,
   createRoleSchema,
   createUserSchema,
   updateDepartmentSchema,
-  updateDictItemSchema,
-  updateDictTypeSchema,
   updateMenuSchema,
   updateRolePoliciesSchema,
   updateRoleSchema,
@@ -33,8 +34,6 @@ import {
   role,
   menu,
   department,
-  dictType,
-  dictItem,
   casbinPolicy,
   upload,
   token,
@@ -163,6 +162,26 @@ add(
   'Get the current session principal',
   z.object({ user: profile, casbinRoles: strings }),
 );
+add(
+  'put',
+  '/auth/profile',
+  'Update the current user profile',
+  z.object({ user: profile }),
+  {
+    body: updateProfileSchema,
+    errors: [404, 409],
+  },
+);
+add(
+  'put',
+  '/auth/password',
+  'Change the current user password',
+  z.object({ updated: z.literal(true) }),
+  {
+    body: changePasswordSchema,
+    errors: [400, 404],
+  },
+);
 
 crud('/system/users', 'users', 'system:user', {
   entity: user,
@@ -220,17 +239,6 @@ crud('/system/departments', 'departments', 'system:dept', {
   create: createDepartmentSchema,
   update: updateDepartmentSchema,
   query: trees,
-});
-crud('/system/dicts', 'dictionary types', 'system:dict', {
-  entity: dictType,
-  create: createDictTypeSchema,
-  update: updateDictTypeSchema,
-  query: filters,
-});
-crud('/system/dicts/{code}/items', 'dictionary items', 'system:dict', {
-  entity: dictItem,
-  create: createDictItemSchema,
-  update: updateDictItemSchema,
 });
 
 add(

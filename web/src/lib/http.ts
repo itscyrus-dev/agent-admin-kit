@@ -87,21 +87,58 @@ function removeStorage(key: string): void {
   }
 }
 
+function readSessionStorage(key: string): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionStorage(key: string, value: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(key, value);
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
+function removeSessionStorage(key: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.removeItem(key);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function getAccessToken(): string | null {
-  return readStorage(ACCESS_TOKEN_STORAGE_KEY);
+  return (
+    readSessionStorage(ACCESS_TOKEN_STORAGE_KEY) ??
+    readStorage(ACCESS_TOKEN_STORAGE_KEY)
+  );
 }
 
 // Remove refresh tokens from browser sessions created before the cookie migration.
 removeStorage(REFRESH_TOKEN_STORAGE_KEY);
 
-export function setAccessToken(token: string): void {
+export function setAccessToken(token: string, persistent = true): void {
   authGeneration += 1;
-  writeStorage(ACCESS_TOKEN_STORAGE_KEY, token);
+  if (persistent) {
+    removeSessionStorage(ACCESS_TOKEN_STORAGE_KEY);
+    writeStorage(ACCESS_TOKEN_STORAGE_KEY, token);
+  } else {
+    removeStorage(ACCESS_TOKEN_STORAGE_KEY);
+    writeSessionStorage(ACCESS_TOKEN_STORAGE_KEY, token);
+  }
 }
 
 export function clearAuthTokens(): void {
   authGeneration += 1;
   removeStorage(ACCESS_TOKEN_STORAGE_KEY);
+  removeSessionStorage(ACCESS_TOKEN_STORAGE_KEY);
   removeStorage(REFRESH_TOKEN_STORAGE_KEY);
 }
 
@@ -220,7 +257,14 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
         method: 'POST',
       });
       if (generation === authGeneration && result?.accessToken) {
-        writeStorage(ACCESS_TOKEN_STORAGE_KEY, result.accessToken);
+        const useSessionOnly =
+          readSessionStorage(ACCESS_TOKEN_STORAGE_KEY) !== null &&
+          readStorage(ACCESS_TOKEN_STORAGE_KEY) === null;
+        if (useSessionOnly) {
+          writeSessionStorage(ACCESS_TOKEN_STORAGE_KEY, result.accessToken);
+        } else {
+          writeStorage(ACCESS_TOKEN_STORAGE_KEY, result.accessToken);
+        }
         return result.accessToken;
       }
     } catch (error) {

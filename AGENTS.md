@@ -97,7 +97,7 @@ Always compose from `web/src/components/kit/` and `web/src/components/ui/` befor
 ### 5.1 Admin Kit (`web/src/components/kit/`)
 
 - **Data Tables**: `DataTable` + `createDataTableColumnHelper` (`web/src/components/kit/dataTableConfig.ts`) + `DataTablePagination` + `DataTableColumnSettings` (`web/src/components/kit/DataTableColumnSettings.tsx`).
-  - For hierarchical tree tables (e.g., `SystemDepartmentsPage`, `SystemMenusPage`, `SystemDictsPage`), use `Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell` from `web/src/components/ui/table.tsx` (`<th scope="row">` inside `TableRow` is permitted for accessible row headers; sticky `TableHeader` uses `shadow-[0_1px_0_var(--border)] [&_tr]:border-b-0`).
+  - For hierarchical tree tables (e.g., `SystemDepartmentsPage`, `SystemMenusPage`), use `Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell` from `web/src/components/ui/table.tsx` (`<th scope="row">` inside `TableRow` is permitted for accessible row headers; sticky `TableHeader` uses `shadow-[0_1px_0_var(--border)] [&_tr]:border-b-0`).
   - **NEVER** use raw `<table>`, `<thead>`, `<tbody>`, `<tr>`, or `<td>` elements in `web/src/pages/**`.
 - **Search & Filter Bars**: `CrudSearchForm` + `CrudSearchSelect` (`web/src/components/kit/CrudSearchForm.tsx`).
 - **Charts Kit**: `AreaTrendChart`, `BarComparisonChart`, `LineTrendChart`, `DonutPieChart`, `RadarMetricChart`, and `RadialProgressChart` (`web/src/components/kit/ChartsKit.tsx`, all synced automatically to `--chart-1..5` across all 12 built-in palettes).

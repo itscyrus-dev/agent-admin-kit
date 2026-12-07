@@ -71,5 +71,33 @@ export function createSessionsStore(store: StoreRequestAccess) {
       );
       store.markChanged();
     },
+
+    async revokeOtherUserSessions(
+      userId: string,
+      keepSessionId?: string,
+    ): Promise<void> {
+      if (!keepSessionId) {
+        await this.revokeUserSessions(userId);
+        return;
+      }
+      const { client } = store;
+      if (client) {
+        await client.query(
+          'DELETE FROM auth_sessions WHERE user_id = $1 AND id <> $2',
+          [userId, keepSessionId],
+        );
+        return;
+      }
+      if (
+        !store.data.sessions?.some(
+          (session) => session.userId === userId && session.id !== keepSessionId,
+        )
+      )
+        return;
+      store.data.sessions = store.data.sessions.filter(
+        (session) => session.userId !== userId || session.id === keepSessionId,
+      );
+      store.markChanged();
+    },
   };
 }

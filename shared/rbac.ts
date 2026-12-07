@@ -196,62 +196,6 @@ export type CreateDepartmentInput = z.infer<typeof createDepartmentSchema>;
 export const updateDepartmentSchema = createDepartmentSchema.partial();
 export type UpdateDepartmentInput = z.infer<typeof updateDepartmentSchema>;
 
-export interface DictItem {
-  id: string;
-  typeCode: string;
-  label: string;
-  labelZh: string;
-  value: string;
-  color: 'default' | 'success' | 'warning' | 'danger' | 'accent';
-  order: number;
-  status: EntityStatus;
-  remark: string;
-}
-
-export interface DictType {
-  id: string;
-  code: string;
-  name: string;
-  nameZh: string;
-  status: EntityStatus;
-  remark: string;
-  itemCount: number;
-  createdAt: number;
-}
-
-export const createDictTypeSchema = z.object({
-  code: z
-    .string()
-    .trim()
-    .min(2, 'Dictionary code is required')
-    .max(50)
-    .regex(/^[a-z0-9_]+$/i, 'Use letters, numbers, and underscores'),
-  name: z.string().trim().min(1, 'Dictionary name is required').max(60),
-  nameZh: z.string().trim().min(1, 'Chinese name is required').max(60),
-  status: z.enum(['active', 'disabled']).default('active'),
-  remark: z.string().trim().max(240).default(''),
-});
-
-export type CreateDictTypeInput = z.infer<typeof createDictTypeSchema>;
-export const updateDictTypeSchema = createDictTypeSchema.omit({ code: true }).partial();
-export type UpdateDictTypeInput = z.infer<typeof updateDictTypeSchema>;
-
-export const createDictItemSchema = z.object({
-  label: z.string().trim().min(1, 'Item label is required').max(60),
-  labelZh: z.string().trim().min(1, 'Chinese label is required').max(60),
-  value: z.string().trim().min(1, 'Item value is required').max(60),
-  color: z
-    .enum(['default', 'success', 'warning', 'danger', 'accent'])
-    .default('default'),
-  order: z.coerce.number().int().min(0).max(999).default(1),
-  status: z.enum(['active', 'disabled']).default('active'),
-  remark: z.string().trim().max(240).default(''),
-});
-
-export type CreateDictItemInput = z.infer<typeof createDictItemSchema>;
-export const updateDictItemSchema = createDictItemSchema.partial();
-export type UpdateDictItemInput = z.infer<typeof updateDictItemSchema>;
-
 export interface CasbinPolicyRule {
   sub: string;
   obj: string;

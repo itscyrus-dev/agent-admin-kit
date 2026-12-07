@@ -85,9 +85,6 @@ export function TopBar({
   const subGroupLabel = navSubGroup ? t(navSubGroup.labelKey) : null;
   const pageLabel = t(navItem.labelKey);
   const envShortLabel = t(`filters.env.${envMeta.id}.short`);
-  // <demos-only:replace with="  const fallbackProfileView: DashboardView = 'overview';">
-  const fallbackProfileView: DashboardView = 'access-demo';
-  // </demos-only:replace>
 
   return (
     <header className="topbar-row z-20 w-full shrink-0">
@@ -283,7 +280,7 @@ export function TopBar({
             userName={userName}
             userEmail={userEmail}
             roleBadge={roleBadge}
-            onOpenProfile={onOpenProfile ?? (() => onSelectView(fallbackProfileView))}
+            onOpenProfile={onOpenProfile ?? (() => onSelectView('profile'))}
             onSignOut={onSignOut}
           />
         </div>

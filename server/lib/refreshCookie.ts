@@ -19,10 +19,14 @@ export function readRefreshCookie(c: Context<AppEnv>): string | undefined {
   return getCookie(c, cookieName, cookieOptions().prefix);
 }
 
-export function writeRefreshCookie(c: Context<AppEnv>, token: string): void {
+export function writeRefreshCookie(
+  c: Context<AppEnv>,
+  token: string,
+  maxAge: number | null = REFRESH_TOKEN_TTL_SEC,
+): void {
   setCookie(c, cookieName, token, {
     ...cookieOptions(),
-    maxAge: REFRESH_TOKEN_TTL_SEC,
+    ...(maxAge !== null ? { maxAge } : {}),
   });
 }
 

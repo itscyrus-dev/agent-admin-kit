@@ -13,9 +13,6 @@ const ADMIN_PERMISSIONS: PermissionCode[] = [
   'system:dept:read',
   'system:dept:create',
   'system:dept:update',
-  'system:dict:read',
-  'system:dict:create',
-  'system:dict:update',
   'file:upload:read',
   'file:upload:create',
   // <demos-only>
@@ -29,7 +26,6 @@ const VIEWER_PERMISSIONS: PermissionCode[] = [
   'dashboard:analytics:view',
   'system:user:read',
   'system:dept:read',
-  'system:dict:read',
   'file:upload:read',
   // <demos-only>
   'demo:components:view',
@@ -56,7 +52,7 @@ export function createSeedRoles(baseTime: number, dayMs: number): StoredRole[] {
       code: 'admin',
       name: 'Operations Admin',
       description:
-        'Manages users, departments, dictionaries, and uploads without destructive or policy-editing privileges.',
+        'Manages users, departments, and uploads without destructive or policy-editing privileges.',
       status: 'active',
       builtIn: true,
       permissions: [...ADMIN_PERMISSIONS],
@@ -68,7 +64,7 @@ export function createSeedRoles(baseTime: number, dayMs: number): StoredRole[] {
       code: 'viewer',
       name: 'Read-Only Viewer',
       description:
-        'Read-only access to dashboards, user directory, departments, dictionaries, and demos.',
+        'Read-only access to dashboards, user directory, departments, and demos.',
       status: 'active',
       builtIn: true,
       permissions: [...VIEWER_PERMISSIONS],

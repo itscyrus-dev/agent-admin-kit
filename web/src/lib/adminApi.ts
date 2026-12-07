@@ -2,7 +2,11 @@ import type { PageQuery, PageResult } from '@shared/api';
 import type {
   AuthMeResponseData,
   BrowserLoginResponseData,
+  ChangePasswordInput,
+  ChangePasswordResponseData,
   LoginRequest,
+  UpdateProfileInput,
+  UpdateProfileResponseData,
 } from '@shared/auth';
 import type {
   DashboardFilters,
@@ -15,21 +19,15 @@ import type {
   CasbinPoliciesSnapshot,
   CasbinPolicyRule,
   CreateDepartmentInput,
-  CreateDictItemInput,
-  CreateDictTypeInput,
   CreateMenuInput,
   CreateRoleInput,
   CreateUserInput,
   DepartmentNode,
-  DictItem,
-  DictType,
   EntityStatus,
   MenuNode,
   SystemRole,
   SystemUser,
   UpdateDepartmentInput,
-  UpdateDictItemInput,
-  UpdateDictTypeInput,
   UpdateMenuInput,
   UpdateRoleInput,
   UpdateUserInput,
@@ -74,11 +72,6 @@ export interface DepartmentListParams {
   status?: EntityStatus | 'all' | '';
 }
 
-export interface DictTypeListParams {
-  keyword?: string;
-  status?: EntityStatus | 'all' | '';
-}
-
 function normalizeStatusParam(
   status: EntityStatus | 'all' | '' | undefined,
 ): EntityStatus | undefined {
@@ -103,6 +96,14 @@ export const authApi = {
 
   me(): Promise<AuthMeResponseData> {
     return http.get<AuthMeResponseData>('/auth/me');
+  },
+
+  updateProfile(input: UpdateProfileInput): Promise<UpdateProfileResponseData> {
+    return http.put<UpdateProfileResponseData>('/auth/profile', input);
+  },
+
+  changePassword(input: ChangePasswordInput): Promise<ChangePasswordResponseData> {
+    return http.put<ChangePasswordResponseData>('/auth/password', input);
   },
 };
 
@@ -250,57 +251,6 @@ export const departmentsApi = {
   remove(id: string): Promise<DeleteEntityResult> {
     return http.delete<DeleteEntityResult>(
       `/system/departments/${encodeURIComponent(id)}`,
-    );
-  },
-};
-
-export const dictsApi = {
-  listTypes(params: DictTypeListParams = {}): Promise<DictType[]> {
-    return http.get<DictType[]>('/system/dicts', {
-      query: {
-        keyword: params.keyword,
-        status: normalizeStatusParam(params.status),
-      },
-    });
-  },
-
-  createType(input: CreateDictTypeInput): Promise<DictType> {
-    return http.post<DictType>('/system/dicts', input);
-  },
-
-  updateType(id: string, input: UpdateDictTypeInput): Promise<DictType> {
-    return http.put<DictType>(`/system/dicts/${encodeURIComponent(id)}`, input);
-  },
-
-  removeType(id: string): Promise<DeleteEntityResult> {
-    return http.delete<DeleteEntityResult>(`/system/dicts/${encodeURIComponent(id)}`);
-  },
-
-  listItems(typeCode: string): Promise<DictItem[]> {
-    return http.get<DictItem[]>(`/system/dicts/${encodeURIComponent(typeCode)}/items`);
-  },
-
-  createItem(typeCode: string, input: CreateDictItemInput): Promise<DictItem> {
-    return http.post<DictItem>(
-      `/system/dicts/${encodeURIComponent(typeCode)}/items`,
-      input,
-    );
-  },
-
-  updateItem(
-    typeCode: string,
-    itemId: string,
-    input: UpdateDictItemInput,
-  ): Promise<DictItem> {
-    return http.put<DictItem>(
-      `/system/dicts/${encodeURIComponent(typeCode)}/items/${encodeURIComponent(itemId)}`,
-      input,
-    );
-  },
-
-  removeItem(typeCode: string, itemId: string): Promise<DeleteEntityResult> {
-    return http.delete<DeleteEntityResult>(
-      `/system/dicts/${encodeURIComponent(typeCode)}/items/${encodeURIComponent(itemId)}`,
     );
   },
 };

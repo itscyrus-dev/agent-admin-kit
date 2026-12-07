@@ -81,6 +81,7 @@ export const jwtAuthMiddleware = createMiddleware<AppEnv>(async (c, next) => {
 
   c.set('authUser', profile);
   c.set('userSub', userSub);
+  c.set('sessionId', payload.sid);
 
   await next();
 });

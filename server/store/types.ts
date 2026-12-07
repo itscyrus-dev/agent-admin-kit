@@ -1,13 +1,7 @@
 import type { PoolClient } from 'pg';
 import type { AuditEntry } from '@shared/audit';
 import type { CrudRecord } from '@shared/crud';
-import type {
-  DepartmentNode,
-  DictItem,
-  DictType,
-  EntityStatus,
-  MenuNode,
-} from '@shared/rbac';
+import type { DepartmentNode, EntityStatus, MenuNode } from '@shared/rbac';
 import type { UploadedFileRecord } from '@shared/upload';
 
 export interface StoredUser {
@@ -16,6 +10,7 @@ export interface StoredUser {
   name: string;
   email: string;
   phone: string;
+  bio?: string;
   passwordHash: string;
   departmentId: string;
   roleIds: string[];
@@ -40,15 +35,12 @@ export interface StoredRole {
 
 export type StoredMenu = Omit<MenuNode, 'children'>;
 export type StoredDepartment = Omit<DepartmentNode, 'memberCount' | 'children'>;
-export type StoredDictType = Omit<DictType, 'itemCount'>;
 
 export interface StoreData {
   users: StoredUser[];
   roles: StoredRole[];
   menus: StoredMenu[];
   departments: StoredDepartment[];
-  dictTypes: StoredDictType[];
-  dictItems: DictItem[];
   uploads: UploadedFileRecord[];
   sessions?: AuthSession[];
   auditEntries?: AuditEntry[];

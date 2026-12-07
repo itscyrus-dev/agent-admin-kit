@@ -138,7 +138,7 @@ export function AdminShell({
     }
     const allowed = new Set<DashboardView>();
     for (const item of NAV_ITEMS) {
-      if (hasPermission(item.permission)) {
+      if (!item.permission || hasPermission(item.permission)) {
         allowed.add(item.id);
       }
     }

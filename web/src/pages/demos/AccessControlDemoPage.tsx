@@ -188,7 +188,6 @@ const SIM_RESOURCES: readonly string[] = [
   'system:role',
   'system:menu',
   'system:dept',
-  'system:dict',
   'file:upload',
   'dashboard:overview',
 ];

@@ -278,6 +278,7 @@ export async function createDemoUsers(
       name: seed.name,
       email: seed.email,
       phone: seed.phone,
+      bio: seed.remark,
       passwordHash: defaultPasswordHash,
       departmentId: seed.departmentId,
       roleIds: [...seed.roleIds],

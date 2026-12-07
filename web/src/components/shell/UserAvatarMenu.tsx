@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { usePointerDismissGuard } from '@/hooks/usePointerDismissGuard';
 import { useI18n } from '@/i18n';
+import { getInitials } from '@/lib/format';
 
 const LazyDocsDialog = lazy(() =>
   import('./DocsDialog').then((m) => ({ default: m.DocsDialog })),
@@ -46,6 +47,7 @@ export function UserAvatarMenu({
   const [docsOpen, setDocsOpen] = useState(false);
   const [docsMounted, setDocsMounted] = useState(false);
   const [confirmSignOutOpen, setConfirmSignOutOpen] = useState(false);
+  const initials = getInitials(userName);
 
   const openDocs = () => {
     setDocsMounted(true);
@@ -65,8 +67,8 @@ export function UserAvatarMenu({
             className="touch-target ml-2 size-8 rounded-full p-0 hover:bg-foreground/6"
           >
             <Avatar className="size-8 ring-1 ring-border">
-              <AvatarFallback className="bg-secondary text-foreground">
-                <IconUser aria-hidden="true" className="size-4" />
+              <AvatarFallback className="bg-[var(--selected-bg)] text-xs font-semibold text-[var(--selected-foreground)]">
+                {initials}
               </AvatarFallback>
               <AvatarBadge className="bg-[var(--success)]" />
             </Avatar>
@@ -82,8 +84,8 @@ export function UserAvatarMenu({
         >
           <div className="flex items-center gap-3 px-2.5 py-2.5">
             <Avatar className="size-10 shrink-0 ring-1 ring-border">
-              <AvatarFallback className="bg-secondary text-foreground">
-                <IconUser aria-hidden="true" className="size-5" />
+              <AvatarFallback className="bg-[var(--selected-bg)] text-sm font-semibold text-[var(--selected-foreground)]">
+                {initials}
               </AvatarFallback>
               <AvatarBadge className="bg-[var(--success)]" />
             </Avatar>
@@ -107,7 +109,7 @@ export function UserAvatarMenu({
           <DropdownMenuGroup>
             <DropdownMenuItem onSelect={onOpenProfile}>
               <IconUser aria-hidden="true" />
-              <span>{t('nav.access.label')}</span>
+              <span>{t('account.profile')}</span>
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={openDocs}>
               <IconBook aria-hidden="true" />

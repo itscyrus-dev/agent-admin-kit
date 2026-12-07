@@ -7,7 +7,6 @@ import {
   createDemoUsers,
   DEMO_PASSWORD,
 } from './seeds/accounts';
-import { createDemoDictionaries } from './seeds/dicts';
 import { createSeedMenus } from './seeds/menus';
 import { createSeedRoles } from './seeds/roles';
 import { createDemoUploads } from './seeds/uploads';
@@ -18,8 +17,6 @@ export const EMPTY_STORE = {
   roles: [],
   menus: [],
   departments: [],
-  dictTypes: [],
-  dictItems: [],
   uploads: [],
 } satisfies StoreData;
 const SEED_USER_ID = /^usr-0(?:0[1-9]|1[0-4])$/;
@@ -34,9 +31,6 @@ async function createSeedData(demo: boolean): Promise<StoreData> {
   const dayMs = 24 * 60 * 60 * 1000;
   const baseTime = now - 90 * dayMs;
   const users = demo ? await createDemoUsers(now, baseTime, dayMs) : [];
-  const dictionaries = demo
-    ? createDemoDictionaries(baseTime, dayMs)
-    : { dictTypes: [], dictItems: [] };
 
   return {
     users,
@@ -57,7 +51,6 @@ async function createSeedData(demo: boolean): Promise<StoreData> {
             createdAt: now,
           },
         ],
-    ...dictionaries,
     uploads: demo ? createDemoUploads(now, dayMs) : [],
   };
 }

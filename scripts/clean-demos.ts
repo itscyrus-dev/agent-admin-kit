@@ -10,7 +10,6 @@ export const DEMO_MARKER_FILES = [
   'shared/auth.ts',
   'web/src/App.tsx',
   'web/src/lib/navigation.ts',
-  'web/src/components/shell/TopBar.tsx',
   'web/src/components/shell/GlobalSearchDialog.tsx',
   'web/src/i18n/locales/en.ts',
   'web/src/i18n/locales/zh-CN.ts',

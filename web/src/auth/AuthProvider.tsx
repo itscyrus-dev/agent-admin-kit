@@ -226,9 +226,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
       const loginData = await authApi.login({
         username: trimmedUsername,
         password,
+        rememberMe: remember,
       });
 
-      setAccessToken(loginData.accessToken);
+      setAccessToken(loginData.accessToken, remember);
 
       removeSession(SIGNED_OUT_KEY);
       removeSession(LOCK_STORAGE_KEY);
@@ -291,6 +292,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
     return me.user;
   }, []);
 
+  const setUserProfile = useCallback((profile: AuthUserProfile) => {
+    setUser(profile);
+  }, []);
+
   const lock = useCallback((passcode: string) => {
     setLockPasscode(passcode);
     writeSession(LOCK_STORAGE_KEY, passcode);
@@ -319,6 +324,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       switchAccount,
       logout,
       refreshProfile,
+      setUserProfile,
       lock,
       unlock,
     }),
@@ -336,6 +342,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       switchAccount,
       logout,
       refreshProfile,
+      setUserProfile,
       lock,
       unlock,
     ],
